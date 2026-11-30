@@ -7,109 +7,193 @@ blueprint:
     oder es wird nur benachrichtigt (Modus "Nur benachrichtigen", für den
     Einsatz mit einem Fallback-Template-Sensor). Sobald der Sensor wieder
     frische Werte liefert, werden nur die vom Watchdog abgeschalteten
-    Thermostate wieder auf Heizen gestellt. Der Zustand wird in einem
-    Text-Helfer pro Sensor gemerkt.
+    Thermostate wieder auf Heizen gestellt. Läuft nur, solange der
+    Heizperiode-Helfer eingeschaltet ist.
   domain: automation
   input:
-    temp_sensor:
-      name: Temperatursensor
+    # ------------------------------------------------------------------
+    grundeinstellungen:
+      name: Grundeinstellungen
+      icon: mdi:thermometer-alert
+      input:
+        heizperiode:
+          name: Heizperiode aktiv
+          description: >
+            Schalter-Helfer (input_boolean). Nur wenn er an ist, arbeitet
+            der Watchdog. Beim Ausschalten wird der Merker geleert, die
+            Thermostate bleiben unverändert.
+          selector:
+            entity:
+              domain: input_boolean
+        temp_sensor:
+          name: Temperatursensor
+          description: >
+            Der echte externe Sensor (z. B. aus zigbee2mqtt). Bei Einsatz
+            eines Fallback-Template-Sensors hier trotzdem den echten Sensor
+            wählen, nicht den Template-Sensor.
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+        thermostat:
+          name: Better Thermostat(e)
+          description: >
+            Eine oder mehrere climate-Entitäten von Better Thermostat, die
+            an diesem Sensor hängen (nicht die TRVs selbst).
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        merker:
+          name: Merker (Text-Helfer)
+          description: >
+            Eigener input_text pro Sensor, z. B.
+            input_text.watchdog_wohnzimmer, mit maximaler Länge 255.
+            Leer = Watchdog nicht aktiv.
+          selector:
+            entity:
+              domain: input_text
+
+    # ------------------------------------------------------------------
+    zeiten:
+      name: Zeiten und Reaktion
+      icon: mdi:timer-cog-outline
+      input:
+        offline_minuten:
+          name: Offline-Verzögerung
+          description: So lange muss der Sensor "unavailable" sein, bevor reagiert wird.
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 60
+              unit_of_measurement: min
+        stale_minuten:
+          name: Maximale Meldepause
+          description: >
+            Meldet sich der Sensor länger als diese Zeit nicht (ohne offline
+            zu sein), wird ebenfalls reagiert. Muss größer sein als das
+            normale Meldeintervall des Sensors.
+          default: 90
+          selector:
+            number:
+              min: 15
+              max: 600
+              unit_of_measurement: min
+        frisch_minuten:
+          name: "Wieder da: Wert jünger als"
+          description: Ein Wert gilt als frisch, wenn er jünger als diese Zeit ist.
+          default: 10
+          selector:
+            number:
+              min: 1
+              max: 60
+              unit_of_measurement: min
+        reaktion:
+          name: Reaktion bei Ausfall
+          description: >
+            "Heizung abschalten" ohne Fallback-Sensor. "Nur benachrichtigen",
+            wenn Better Thermostat einen Fallback-Template-Sensor nutzt.
+          default: abschalten
+          selector:
+            select:
+              mode: list
+              options:
+                - label: Heizung abschalten
+                  value: abschalten
+                - label: Nur benachrichtigen
+                  value: benachrichtigen
+
+    # ------------------------------------------------------------------
+    benachrichtigung:
+      name: Benachrichtigung
+      icon: mdi:bell-outline
       description: >
-        Der echte externe Sensor (z. B. aus zigbee2mqtt). Bei Einsatz eines
-        Fallback-Template-Sensors hier trotzdem den echten Sensor wählen,
-        nicht den Template-Sensor.
-      selector:
-        entity:
-          domain: sensor
-          device_class: temperature
-    thermostat:
-      name: Better Thermostat(e)
-      description: >
-        Eine oder mehrere climate-Entitäten von Better Thermostat, die an
-        diesem Sensor hängen (nicht die TRVs selbst).
-      selector:
-        entity:
-          domain: climate
-          multiple: true
-    merker:
-      name: Merker (Text-Helfer)
-      description: >
-        Eigener input_text pro Sensor, z. B. input_text.watchdog_wohnzimmer,
-        mit maximaler Länge 255. Leer = Watchdog nicht aktiv.
-      selector:
-        entity:
-          domain: input_text
-    reaktion:
-      name: Reaktion bei Ausfall
-      description: >
-        "Heizung abschalten" ohne Fallback-Sensor. "Nur benachrichtigen",
-        wenn Better Thermostat einen Fallback-Template-Sensor nutzt, der bei
-        Ausfall auf die Thermostat-Temperatur umschaltet.
-      default: abschalten
-      selector:
-        select:
-          mode: list
-          options:
-            - label: Heizung abschalten
-              value: abschalten
-            - label: Nur benachrichtigen
-              value: benachrichtigen
-    offline_minuten:
-      name: Offline-Verzögerung
-      description: So lange muss der Sensor "unavailable" sein, bevor reagiert wird.
-      default: 5
-      selector:
-        number:
-          min: 1
-          max: 60
-          unit_of_measurement: min
-    stale_minuten:
-      name: Maximale Meldepause
-      description: >
-        Meldet sich der Sensor länger als diese Zeit nicht (ohne offline zu
-        sein), wird ebenfalls reagiert. Muss größer sein als das normale
-        Meldeintervall des Sensors.
-      default: 90
-      selector:
-        number:
-          min: 15
-          max: 600
-          unit_of_measurement: min
-    frisch_minuten:
-      name: "Wieder da: Wert jünger als"
-      description: Ein Wert gilt als frisch, wenn er jünger als diese Zeit ist.
-      default: 10
-      selector:
-        number:
-          min: 1
-          max: 60
-          unit_of_measurement: min
-    benachrichtigen:
-      name: Benachrichtigung senden
-      description: >
-        Bei Ausfall und bei Wiederkehr des Sensors eine Nachricht an den
-        unten angegebenen Notify-Dienst bzw. die Notify-Gruppe senden.
-        Im Modus "Nur benachrichtigen" sollte das aktiviert sein.
-      default: false
-      selector:
-        boolean: {}
-    notify_dienst:
-      name: Notify-Dienst / -Gruppe
-      description: >
-        Vollständiger Name des Dienstes, z. B. notify.alle_handys oder
-        notify.mobile_app_pixel.
-      default: notify.notify
-      selector:
-        text: {}
-    aktion_ausfall:
-      name: Zusätzliche Aktion bei Ausfall
-      default: []
-      selector:
-        action: {}
-    aktion_zurueck:
-      name: Zusätzliche Aktion, wenn der Sensor wieder da ist
-      default: []
-      selector:
-        action: {}
+        In Titel und Text sind Platzhalter möglich:
+        {{ sensor_name }}, {{ sensor_zustand }}, {{ betroffene }}
+        (Namen der abgeschalteten bzw. wieder eingeschalteten Thermostate)
+        und {{ massnahme }} (fertiger Satz, was der Watchdog getan hat).
+      input:
+        senden_ausfall:
+          name: Bei Ausfall senden
+          default: false
+          selector:
+            boolean: {}
+        titel_ausfall:
+          name: Titel bei Ausfall
+          default: "Heizung: Sensor ausgefallen"
+          selector:
+            text: {}
+        text_ausfall:
+          name: Text bei Ausfall
+          default: "{{ sensor_name }} meldet sich nicht mehr ({{ sensor_zustand }}). {{ massnahme }}"
+          selector:
+            text:
+              multiline: true
+        senden_zurueck:
+          name: Bei Wiederverfügbarkeit senden
+          default: false
+          selector:
+            boolean: {}
+        titel_zurueck:
+          name: Titel bei Wiederverfügbarkeit
+          default: "Heizung: Sensor wieder da"
+          selector:
+            text: {}
+        text_zurueck:
+          name: Text bei Wiederverfügbarkeit
+          default: "{{ sensor_name }} meldet wieder {{ sensor_zustand }}. {{ massnahme }}"
+          selector:
+            text:
+              multiline: true
+        ziel_geraete:
+          name: "Ziel: Geräte (Companion App)"
+          description: >
+            Ein oder mehrere Handys/Tablets mit der Home Assistant App.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: mobile_app
+        ziel_entitaeten:
+          name: "Ziel: Notify-Entitäten"
+          description: >
+            Benachrichtigungs-Entitäten (notify.*), z. B. Notify-Gruppen,
+            die als Gruppen-Helfer angelegt wurden, oder Integrationen wie
+            Telegram, die Notify-Entitäten bereitstellen.
+          default: []
+          selector:
+            entity:
+              domain: notify
+              multiple: true
+        ziel_dienste:
+          name: "Ziel: Notify-Dienste / YAML-Gruppen"
+          description: >
+            Für Notify-Gruppen aus der configuration.yaml und andere
+            Notify-Dienste, die HA nicht zur Auswahl anbietet. Ein Dienst
+            pro Zeile, z. B. notify.alle_handys.
+          default: []
+          selector:
+            text:
+              multiple: true
+
+    # ------------------------------------------------------------------
+    zusatzaktionen:
+      name: Zusätzliche Aktionen
+      icon: mdi:play-box-multiple-outline
+      collapsed: true
+      input:
+        aktion_ausfall:
+          name: Zusätzliche Aktion bei Ausfall
+          default: []
+          selector:
+            action: {}
+        aktion_zurueck:
+          name: Zusätzliche Aktion, wenn der Sensor wieder da ist
+          default: []
+          selector:
+            action: {}
 
 mode: queued
 max_exceeded: silent
@@ -120,15 +204,62 @@ trigger_variables:
   frisch_minuten: !input frisch_minuten
 
 variables:
+  heizperiode: !input heizperiode
+  offline_minuten: !input offline_minuten
   thermostat_input: !input thermostat
   thermostate: >
     {{ [thermostat_input] if thermostat_input is string else thermostat_input }}
   merker: !input merker
   reaktion: !input reaktion
-  benachrichtigen: !input benachrichtigen
-  notify_dienst: !input notify_dienst
+  senden_ausfall: !input senden_ausfall
+  senden_zurueck: !input senden_zurueck
+
+  # Benachrichtigungsziele zusammenstellen
+  ziel_geraete_input: !input ziel_geraete
+  ziel_entitaeten_input: !input ziel_entitaeten
+  ziel_dienste_input: !input ziel_dienste
+  notify_entitaeten: >
+    {{ [ziel_entitaeten_input] if ziel_entitaeten_input is string
+       else ziel_entitaeten_input }}
+  notify_dienste: >
+    {% set geraete = [ziel_geraete_input] if ziel_geraete_input is string
+                     else ziel_geraete_input %}
+    {% set dienste = [ziel_dienste_input] if ziel_dienste_input is string
+                     else ziel_dienste_input %}
+    {% set ns = namespace(l=[]) %}
+    {% for g in geraete %}
+      {% set name = device_attr(g, 'name') %}
+      {% if name %}
+        {% set ns.l = ns.l + ['notify.mobile_app_' ~ (name | slugify)] %}
+      {% endif %}
+    {% endfor %}
+    {% for d in dienste | map('trim') | reject('eq', '') %}
+      {% set ns.l = ns.l + [d if d.startswith('notify.') else 'notify.' ~ d] %}
+    {% endfor %}
+    {{ ns.l | unique | list }}
+
+  # Sensorzustand
   sensor_entity: !input temp_sensor
   sensor_name: "{{ state_attr(sensor_entity, 'friendly_name') or sensor_entity }}"
+  sensor_zustand: >
+    {% set s = states(sensor_entity) %}
+    {% set e = state_attr(sensor_entity, 'unit_of_measurement') %}
+    {{ s ~ ' ' ~ e if s | is_number and e else s }}
+  sensor_tot: >
+    {% set s = expand(sensor_entity) | first | default(none) %}
+    {% if s is none %}
+      true
+    {% elif s.state in ['unavailable', 'unknown'] %}
+      {{ (now() - s.last_changed).total_seconds() >= offline_minuten * 60 }}
+    {% else %}
+      {{ (now() - s.last_reported).total_seconds() > stale_minuten * 60 }}
+    {% endif %}
+  sensor_frisch: >
+    {% set s = expand(sensor_entity) | first | default(none) %}
+    {{ s is not none and s.state | is_number
+       and (now() - s.last_reported).total_seconds() < frisch_minuten * 60 }}
+
+  # Merker
   heizende: >
     {{ thermostate | select('is_state', 'heat') | list }}
   merker_wert: >
@@ -163,76 +294,116 @@ triggers:
          and (now() - s.last_reported).total_seconds() < frisch_minuten * 60 }}
     id: zurueck
 
+  # Regelmäßige Prüfung: fängt HA-Neustarts, den Start der Heizperiode
+  # und verpasste Trigger ab
+  - trigger: time_pattern
+    minutes: "/15"
+    id: pruefen
+  - trigger: state
+    entity_id: !input heizperiode
+    to: "on"
+    id: pruefen
+
+  # Ende der Heizperiode
+  - trigger: state
+    entity_id: !input heizperiode
+    to: "off"
+    id: saison_aus
+
 actions:
   - choose:
-      # ---------- Modus "Heizung abschalten": Ausfall ----------
+      # ---------- Ende der Heizperiode: Merker leeren ----------
       - conditions:
           - condition: trigger
-            id: ausfall
-          - condition: template
-            value_template: >
-              {{ reaktion == 'abschalten' and not watchdog_aktiv
-                 and heizende | count > 0 }}
+            id: saison_aus
         sequence:
           - action: input_text.set_value
             target:
               entity_id: "{{ merker }}"
             data:
-              value: "{{ heizende | join(',') }}"
-          - action: climate.set_hvac_mode
-            target:
-              entity_id: "{{ heizende }}"
-            data:
-              hvac_mode: "off"
-          - if:
-              - condition: template
-                value_template: "{{ benachrichtigen }}"
-            then:
-              - action: "{{ notify_dienst }}"
-                continue_on_error: true
-                data:
-                  title: "Heizung: Sensor ausgefallen"
-                  message: >
-                    {{ sensor_name }} meldet sich nicht mehr
-                    ({{ states(sensor_entity) }}). Abgeschaltet:
-                    {{ heizende | map('state_attr', 'friendly_name')
-                       | map('default', '?') | join(', ') }}.
-          - sequence: !input aktion_ausfall
+              value: ""
 
-      # ---------- Modus "Nur benachrichtigen": Ausfall ----------
+      # ---------- Ausfall ----------
       - conditions:
-          - condition: trigger
-            id: ausfall
+          - condition: template
+            value_template: "{{ is_state(heizperiode, 'on') }}"
           - condition: template
             value_template: >
-              {{ reaktion == 'benachrichtigen' and not watchdog_aktiv }}
+              {{ (trigger.id == 'ausfall' or (trigger.id == 'pruefen' and sensor_tot))
+                 and not watchdog_aktiv }}
+          - condition: template
+            value_template: >
+              {{ reaktion == 'benachrichtigen' or heizende | count > 0 }}
         sequence:
-          - action: input_text.set_value
-            target:
-              entity_id: "{{ merker }}"
-            data:
-              value: "gemeldet"
+          - variables:
+              betroffene: >
+                {{ heizende | map('state_attr', 'friendly_name')
+                   | map('default', '?') | join(', ')
+                   if reaktion == 'abschalten' else '' }}
+              massnahme: >
+                {{ 'Abgeschaltet: ' ~ betroffene ~ '.' if reaktion == 'abschalten'
+                   else 'Die Regelung läuft über den Fallback weiter.' }}
           - if:
               - condition: template
-                value_template: "{{ benachrichtigen }}"
+                value_template: "{{ reaktion == 'abschalten' }}"
             then:
-              - action: "{{ notify_dienst }}"
-                continue_on_error: true
+              - action: input_text.set_value
+                target:
+                  entity_id: "{{ merker }}"
                 data:
-                  title: "Heizung: Sensor ausgefallen"
-                  message: >
-                    {{ sensor_name }} meldet sich nicht mehr
-                    ({{ states(sensor_entity) }}). Die Regelung läuft über
-                    den Fallback weiter.
+                  value: "{{ heizende | join(',') }}"
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id: "{{ heizende }}"
+                data:
+                  hvac_mode: "off"
+            else:
+              - action: input_text.set_value
+                target:
+                  entity_id: "{{ merker }}"
+                data:
+                  value: "gemeldet"
+          - if:
+              - condition: template
+                value_template: "{{ senden_ausfall }}"
+            then:
+              - repeat:
+                  for_each: "{{ notify_dienste }}"
+                  sequence:
+                    - action: "{{ repeat.item }}"
+                      continue_on_error: true
+                      data:
+                        title: !input titel_ausfall
+                        message: !input text_ausfall
+              - if:
+                  - condition: template
+                    value_template: "{{ notify_entitaeten | count > 0 }}"
+                then:
+                  - action: notify.send_message
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ notify_entitaeten }}"
+                    data:
+                      title: !input titel_ausfall
+                      message: !input text_ausfall
           - sequence: !input aktion_ausfall
 
-      # ---------- Sensor wieder da (beide Modi) ----------
+      # ---------- Sensor wieder da ----------
       - conditions:
-          - condition: trigger
-            id: zurueck
           - condition: template
-            value_template: "{{ watchdog_aktiv }}"
+            value_template: "{{ is_state(heizperiode, 'on') }}"
+          - condition: template
+            value_template: >
+              {{ (trigger.id == 'zurueck' or (trigger.id == 'pruefen' and sensor_frisch))
+                 and watchdog_aktiv }}
         sequence:
+          - variables:
+              betroffene: >
+                {{ abgeschaltete | map('state_attr', 'friendly_name')
+                   | map('default', '?') | join(', ') }}
+              massnahme: >
+                {{ 'Wieder auf Heizen: ' ~ betroffene ~ '.'
+                   if abgeschaltete | count > 0 else '' }}
           - if:
               - condition: template
                 value_template: "{{ abgeschaltete | count > 0 }}"
@@ -249,17 +420,25 @@ actions:
               value: ""
           - if:
               - condition: template
-                value_template: "{{ benachrichtigen }}"
+                value_template: "{{ senden_zurueck }}"
             then:
-              - action: "{{ notify_dienst }}"
-                continue_on_error: true
-                data:
-                  title: "Heizung: Sensor wieder da"
-                  message: >
-                    {{ sensor_name }} meldet wieder
-                    {{ states(sensor_entity) }} °C.
-                    {%- if abgeschaltete | count > 0 %} Wieder auf Heizen:
-                    {{ abgeschaltete | map('state_attr', 'friendly_name')
-                       | map('default', '?') | join(', ') }}.
-                    {%- endif %}
+              - repeat:
+                  for_each: "{{ notify_dienste }}"
+                  sequence:
+                    - action: "{{ repeat.item }}"
+                      continue_on_error: true
+                      data:
+                        title: !input titel_zurueck
+                        message: !input text_zurueck
+              - if:
+                  - condition: template
+                    value_template: "{{ notify_entitaeten | count > 0 }}"
+                then:
+                  - action: notify.send_message
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ notify_entitaeten }}"
+                    data:
+                      title: !input titel_zurueck
+                      message: !input text_zurueck
           - sequence: !input aktion_zurueck

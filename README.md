@@ -77,12 +77,35 @@ HA lädt die Datei ohne Anmeldung, deshalb muss das Repo dafür **vorübergehend
 1. **Text-Helfer anlegen:** Einstellungen → Geräte & Dienste → Helfer → *Text*, z. B. `input_text.watchdog_wohnzimmer`. Setze die **maximale Länge auf 255**.
 2. **Automation anlegen:** Einstellungen → Automationen → Blueprints → *Heizung – Sensor-Watchdog für Better Thermostat*.
 3. Felder ausfüllen:
-   - **Temperatursensor:** der externe Sensor, den Better Thermostat nutzt
-   - **Better Thermostat(e):** eine oder mehrere `climate`-Entitäten von Better Thermostat (nicht die TRVs selbst)
-   - **Merker:** der Text-Helfer aus Schritt 1
-   - **Benachrichtigung senden** (optional): schickt bei Ausfall und Wiederkehr eine Nachricht mit Sensorname und betroffenen Thermostaten
-   - **Notify-Dienst / -Gruppe:** z. B. `notify.alle_handys` (Notify-Gruppe) oder `notify.mobile_app_pixel`
-   - Zeiten und Zusatzaktionen nach Bedarf
+
+**Grundeinstellungen**
+- **Heizperiode aktiv:** Schalter-Helfer für die Heizperiode. Ist er aus, macht der Watchdog nichts. Beim Ausschalten leert er den Merker und lässt die Thermostate, wie sie sind.
+- **Temperatursensor:** der echte externe Sensor (auch bei Einsatz des Fallback-Sensors)
+- **Better Thermostat(e):** eine oder mehrere `climate`-Entitäten von Better Thermostat (nicht die TRVs selbst)
+- **Merker:** der Text-Helfer aus Schritt 1
+
+**Zeiten und Reaktion**
+- **Offline-Verzögerung**, **Maximale Meldepause**, **Wieder da: Wert jünger als**
+- **Reaktion bei Ausfall:** *Heizung abschalten* oder *Nur benachrichtigen* (siehe unten)
+
+**Benachrichtigung**
+- **Bei Ausfall senden** / **Bei Wiederverfügbarkeit senden:** jeweils einzeln ein- und ausschaltbar
+- **Titel** und **Text** je Ereignis, frei formulierbar. Diese Platzhalter sind möglich:
+
+  | Platzhalter | Inhalt |
+  |---|---|
+  | `{{ sensor_name }}` | Anzeigename des Sensors |
+  | `{{ sensor_zustand }}` | aktueller Wert mit Einheit, z. B. `21.3 °C`, oder `unavailable` |
+  | `{{ betroffene }}` | Namen der abgeschalteten bzw. wieder eingeschalteten Thermostate |
+  | `{{ massnahme }}` | fertiger Satz, was der Watchdog getan hat |
+
+- **Ziele.** Die drei Felder lassen sich kombinieren:
+  - **Geräte (Companion App):** Handys/Tablets mit der HA-App, direkt aus HA auswählbar
+  - **Notify-Entitäten:** z. B. Notify-Gruppen aus dem Gruppen-Helfer oder Telegram
+  - **Notify-Dienste / YAML-Gruppen:** Notify-Gruppen aus der `configuration.yaml` (z. B. `notify.alle_handys`), die HA nicht zur Auswahl anbietet. Ein Dienst pro Zeile.
+
+**Zusätzliche Aktionen** (eingeklappt)
+- Beliebige eigene Aktionen bei Ausfall und bei Wiederkehr
 
 Lege eine Automation **pro Sensor** an, nicht pro Raum. Gibt es mehrere Heizkörper im Raum, wählst du alle Better-Thermostat-Entitäten aus, die an diesem Sensor hängen. Fasst eine Better-Thermostat-Entität mehrere TRVs zusammen, reicht diese eine Entität.
 
@@ -105,6 +128,10 @@ Für **Reaktion bei Ausfall** gilt:
 Arbeitet Better Thermostat mit einem „Local Temperature Offset“ als Kalibrierung, enthält die Temperatur der Thermostate bereits den zuletzt gesetzten Offset. Der Fallback ist dann etwas genauer, aber nicht exakt.
 
 ## Hinweise
+
+- **Regelmäßige Prüfung:** Zusätzlich zu den Triggern prüft der Watchdog alle 15 Minuten den Zustand. Dadurch greift er auch nach einem HA-Neustart, beim Einschalten der Heizperiode und wenn ein Trigger verpasst wurde.
+- **Geräte-Ziele:** Der Dienstname wird aus dem Gerätenamen gebildet (`notify.mobile_app_<name>`). Wurde das Gerät in der App umbenannt, kommt die Nachricht unter Umständen nicht an. Trag den Dienst dann unter *Notify-Dienste* von Hand ein.
+- **Update von einer älteren Version:** Nach dem erneuten Import jede Watchdog-Automation einmal öffnen, den **Heizperiode-Helfer** eintragen und die Benachrichtigung neu einrichten. Die alten Felder *Benachrichtigung senden* und *Notify-Dienst* gibt es nicht mehr.
 
 - Liefert ein Sensor nach dem Wiederkommen exakt denselben Wert wie vorher, schaltet die Heizung erst bei der nächsten Wertänderung wieder ein. Das liegt daran, dass HA unveränderte Werte nicht als Zustandsänderung meldet.
 - Ist der Merker nach einem Test „hängen geblieben“, leere einfach den Text-Helfer von Hand.
