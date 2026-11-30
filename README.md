@@ -8,15 +8,26 @@ Better Thermostat regelt die Heizkörperthermostate (TRVs) nach einem externen T
 
 ## Lösung
 
-Der Blueprint überwacht den Sensor und greift in zwei Fällen ein:
+Das Repo enthält zwei Bausteine, die einzeln oder zusammen genutzt werden können:
 
-| Fall | Erkennung | Reaktion |
-|---|---|---|
-| Sensor offline | Zustand `unavailable` länger als *Offline-Verzögerung* (Standard 5 min) | Alle Better-Thermostat-Entitäten des Raums, die gerade heizen, werden auf `off` gestellt |
-| Sensor stumm | Kein neuer Wert seit *Maximale Meldepause* (Standard 90 min) | wie oben |
-| Sensor wieder da | Gültiger Wert, jünger als *Wieder da* (Standard 10 min) | Nur die vom Watchdog abgeschalteten Thermostate gehen zurück auf `heat` |
+1. **Watchdog-Blueprint:** Er erkennt den Ausfall und schaltet die Heizung ab oder benachrichtigt nur.
+2. **Fallback-Template-Sensor (optional):** Er regelt bei Ausfall mit der Temperatur der Thermostate weiter, statt die Heizung abzuschalten.
 
-Welche Thermostate der Watchdog abgeschaltet hat, merkt er sich in einem Text-Helfer. Ein Heizkörper, den du bewusst ausgeschaltet hattest, wird so beim Wiederkommen des Sensors nicht eingeschaltet. Optional können bei Ausfall und Wiederkehr eigene Aktionen laufen, z. B. eine Push-Benachrichtigung.
+### Watchdog-Blueprint
+
+| Fall | Erkennung | Reaktion „Heizung abschalten“ | Reaktion „Nur benachrichtigen“ |
+|---|---|---|---|
+| Sensor offline | Zustand `unavailable` länger als *Offline-Verzögerung* (Standard 5 min) | Alle zugeordneten Better-Thermostat-Entitäten, die gerade heizen, gehen auf `off` | Nachricht, Heizung bleibt unverändert |
+| Sensor stumm | Kein neuer Wert seit *Maximale Meldepause* (Standard 90 min) | wie oben | wie oben |
+| Sensor wieder da | Gültiger Wert, jünger als *Wieder da* (Standard 10 min) | Nur die vom Watchdog abgeschalteten Thermostate gehen zurück auf `heat` | Nachricht |
+
+Den Zustand merkt sich der Watchdog in einem Text-Helfer pro Sensor. Ein Heizkörper, den du bewusst ausgeschaltet hattest, wird so beim Wiederkommen des Sensors nicht eingeschaltet. Benachrichtigungen an einen Notify-Dienst oder eine Notify-Gruppe lassen sich optional einschalten. Zusätzlich kannst du eigene Aktionen hinterlegen.
+
+### Fallback-Template-Sensor
+
+Better Thermostat bekommt statt des echten Sensors einen Template-Sensor. Der liefert den Wert des echten Sensors, solange dieser frisch ist. Fällt der echte Sensor aus, liefert er den Mittelwert der internen Temperaturen der Thermostate (TRVs) im Raum. Die Heizung regelt also weiter, statt abzuschalten.
+
+Der Sensor im Thermostat sitzt am warmen Heizkörper und misst zu hoch. Better Thermostat drosselt deshalb im Fallback eher zu früh, und der Raum wird etwas kühler. Das ist die sichere Fehlerrichtung. Ein Attribut `quelle` (`extern` / `thermostat`) zeigt, welcher Wert gerade aktiv ist.
 
 ## Voraussetzungen
 
@@ -35,7 +46,7 @@ Welche Thermostate der Watchdog abgeschaltet hat, merkt er sich in einem Text-He
 
   Der passive Timeout muss größer sein als das normale Meldeintervall der Sensoren.
 
-## Installation
+## Installation des Blueprints
 
 > **Nicht über HACS.** HACS hat keine Kategorie für Blueprints. Keiner der Typen (Integration, Template usw.) passt.
 
@@ -75,6 +86,24 @@ HA lädt die Datei ohne Anmeldung, deshalb muss das Repo dafür **vorübergehend
 
 Lege eine Automation **pro Sensor** an, nicht pro Raum. Gibt es mehrere Heizkörper im Raum, wählst du alle Better-Thermostat-Entitäten aus, die an diesem Sensor hängen. Fasst eine Better-Thermostat-Entität mehrere TRVs zusammen, reicht diese eine Entität.
 
+Für **Reaktion bei Ausfall** gilt:
+- **Heizung abschalten:** wenn Better Thermostat direkt den echten Sensor nutzt.
+- **Nur benachrichtigen:** wenn Better Thermostat den Fallback-Template-Sensor nutzt. Schalte dann auch **Benachrichtigung senden** ein.
+
+## Einrichtung des Fallback-Template-Sensors (optional)
+
+1. Öffne `templates/temperatur_regelung.yaml` und kopiere den Beispiel-Block pro Raum in die `configuration.yaml` unter `template:` (oder in eine eingebundene `templates.yaml`).
+2. Passe in jedem Block an:
+   - `name` und `unique_id`
+   - `sensor.wohnzimmer_temperatur`: den echten externen Sensor (3×)
+   - `climate.wohnzimmer_trv_*`: die **echten TRV-Entitäten aus zigbee2mqtt**, nicht die Better-Thermostat-Entitäten (2×)
+   - `5400`: maximale Meldepause in Sekunden (2×). Nimm denselben Wert wie *Maximale Meldepause* im Blueprint.
+3. Prüf die Konfiguration unter **Entwicklerwerkzeuge → YAML → Konfiguration prüfen** und lade dann **Template-Entitäten** neu.
+4. Trag in **Better Thermostat** (Integration → Konfigurieren) den neuen Template-Sensor als externen Temperatursensor ein.
+5. Im Watchdog wählst du weiterhin den **echten** Sensor und stellst die Reaktion auf **Nur benachrichtigen**.
+
+Arbeitet Better Thermostat mit einem „Local Temperature Offset“ als Kalibrierung, enthält die Temperatur der Thermostate bereits den zuletzt gesetzten Offset. Der Fallback ist dann etwas genauer, aber nicht exakt.
+
 ## Hinweise
 
 - Liefert ein Sensor nach dem Wiederkommen exakt denselben Wert wie vorher, schaltet die Heizung erst bei der nächsten Wertänderung wieder ein. Das liegt daran, dass HA unveränderte Werte nicht als Zustandsänderung meldet.
@@ -87,5 +116,7 @@ Lege eine Automation **pro Sensor** an, nicht pro Raum. Gibt es mehrere Heizkör
 blueprints/
 └── automation/
     └── designmenow/
-        └── heizung_sensor_watchdog.yaml
+        └── heizung_sensor_watchdog.yaml   # Watchdog-Blueprint
+templates/
+└── temperatur_regelung.yaml               # Vorlage Fallback-Template-Sensor
 ```

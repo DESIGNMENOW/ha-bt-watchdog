@@ -1,0 +1,54 @@
+# Fallback-Temperatursensor für Better Thermostat
+#
+# Liefert den Wert des externen Sensors, solange er frisch ist.
+# Fällt er aus oder meldet sich länger als 90 Minuten nicht, wird auf den
+# Mittelwert der internen Thermostat-Temperaturen (TRVs) umgeschaltet.
+#
+# Einbinden: Block in die configuration.yaml unter "template:" einfügen
+# (oder in eine eingebundene templates.yaml). Pro Raum einen Block anlegen
+# und anpassen:
+#   (1) name / unique_id
+#   (2) sensor.wohnzimmer_temperatur  -> echter externer Sensor (3x im Block)
+#   (3) climate.wohnzimmer_trv_*      -> die ECHTEN TRV-Entitäten aus
+#       zigbee2mqtt, NICHT die Better-Thermostat-Entitäten (2x im Block)
+#   5400 = maximale Meldepause in Sekunden (90 min), 2x im Block
+#
+# Danach in Better Thermostat diesen Template-Sensor als externen
+# Temperatursensor eintragen. Im Watchdog-Blueprint weiterhin den echten
+# Sensor wählen und "Reaktion bei Ausfall" auf "Nur benachrichtigen" stellen.
+
+template:
+  - sensor:
+      # ---------------- Wohnzimmer (Beispiel) ----------------
+      - name: "Wohnzimmer Temperatur Regelung"                       # (1)
+        unique_id: wohnzimmer_temperatur_regelung                     # (1)
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        state: >
+          {% set ext = states.sensor.wohnzimmer_temperatur %}{# (2) #}
+          {% set trvs = ['climate.wohnzimmer_trv_links',
+                         'climate.wohnzimmer_trv_rechts'] %}{# (3) #}
+          {% set werte = trvs | map('state_attr', 'current_temperature')
+             | select('is_number') | map('float') | list %}
+          {% if ext is not none and ext.state | is_number
+                and (now() - ext.last_reported).total_seconds() < 5400 %}
+            {{ ext.state | float }}
+          {% elif werte | count > 0 %}
+            {{ (werte | sum / werte | count) | round(1) }}
+          {% else %}
+            unknown
+          {% endif %}
+        availability: >
+          {% set ext = states.sensor.wohnzimmer_temperatur %}{# (2) #}
+          {% set trvs = ['climate.wohnzimmer_trv_links',
+                         'climate.wohnzimmer_trv_rechts'] %}{# (3) #}
+          {{ (ext is not none and ext.state | is_number)
+             or (trvs | map('state_attr', 'current_temperature')
+                 | select('is_number') | list | count > 0) }}
+        attributes:
+          quelle: >
+            {% set ext = states.sensor.wohnzimmer_temperatur %}{# (2) #}
+            {{ 'extern' if ext is not none and ext.state | is_number
+               and (now() - ext.last_reported).total_seconds() < 5400
+               else 'thermostat' }}
