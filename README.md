@@ -69,6 +69,8 @@ HA lädt die Datei ohne Anmeldung, deshalb muss das Repo dafür **vorübergehend
    - **Temperatursensor:** der externe Sensor, den Better Thermostat nutzt
    - **Better Thermostat(e):** eine oder mehrere `climate`-Entitäten von Better Thermostat (nicht die TRVs selbst)
    - **Merker:** der Text-Helfer aus Schritt 1
+   - **Benachrichtigung senden** (optional): schickt bei Ausfall und Wiederkehr eine Nachricht mit Sensorname und betroffenen Thermostaten
+   - **Notify-Dienst / -Gruppe:** z. B. `notify.alle_handys` (Notify-Gruppe) oder `notify.mobile_app_pixel`
    - Zeiten und Zusatzaktionen nach Bedarf
 
 Lege eine Automation **pro Sensor** an, nicht pro Raum. Gibt es mehrere Heizkörper im Raum, wählst du alle Better-Thermostat-Entitäten aus, die an diesem Sensor hängen. Fasst eine Better-Thermostat-Entität mehrere TRVs zusammen, reicht diese eine Entität.

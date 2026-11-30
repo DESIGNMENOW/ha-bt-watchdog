@@ -64,6 +64,23 @@ blueprint:
           min: 1
           max: 60
           unit_of_measurement: min
+    benachrichtigen:
+      name: Benachrichtigung senden
+      description: >
+        Bei Ausfall und bei Wiederkehr des Sensors eine Nachricht an den
+        unten angegebenen Notify-Dienst bzw. die Notify-Gruppe senden.
+      default: false
+      selector:
+        boolean: {}
+    notify_dienst:
+      name: Notify-Dienst / -Gruppe
+      description: >
+        Vollständiger Name des Dienstes, z. B. notify.alle_handys oder
+        notify.mobile_app_pixel. Nur relevant, wenn die Benachrichtigung
+        aktiviert ist.
+      default: notify.notify
+      selector:
+        text: {}
     aktion_ausfall:
       name: Zusätzliche Aktion bei Ausfall
       description: Z. B. eine Benachrichtigung aufs Handy.
@@ -89,6 +106,10 @@ variables:
   thermostate: >
     {{ [thermostat_input] if thermostat_input is string else thermostat_input }}
   merker: !input merker
+  benachrichtigen: !input benachrichtigen
+  notify_dienst: !input notify_dienst
+  sensor_entity: !input temp_sensor
+  sensor_name: "{{ state_attr(sensor_entity, 'friendly_name') or sensor_entity }}"
   heizende: >
     {{ thermostate | select('is_state', 'heat') | list }}
   abgeschaltete: >
@@ -141,6 +162,19 @@ actions:
               entity_id: "{{ heizende }}"
             data:
               hvac_mode: "off"
+          - if:
+              - condition: template
+                value_template: "{{ benachrichtigen }}"
+            then:
+              - action: "{{ notify_dienst }}"
+                continue_on_error: true
+                data:
+                  title: "Heizung: Sensor ausgefallen"
+                  message: >
+                    {{ sensor_name }} meldet sich nicht mehr
+                    ({{ states(sensor_entity) }}). Abgeschaltet:
+                    {{ heizende | map('state_attr', 'friendly_name')
+                       | map('default', '?') | join(', ') }}.
           - sequence: !input aktion_ausfall
 
       # Sensor zurück: nur die vom Watchdog abgeschalteten wieder einschalten
@@ -160,4 +194,17 @@ actions:
               entity_id: "{{ merker }}"
             data:
               value: ""
+          - if:
+              - condition: template
+                value_template: "{{ benachrichtigen }}"
+            then:
+              - action: "{{ notify_dienst }}"
+                continue_on_error: true
+                data:
+                  title: "Heizung: Sensor wieder da"
+                  message: >
+                    {{ sensor_name }} meldet wieder
+                    {{ states(sensor_entity) }} °C. Wieder auf Heizen:
+                    {{ abgeschaltete | map('state_attr', 'friendly_name')
+                       | map('default', '?') | join(', ') }}.
           - sequence: !input aktion_zurueck
