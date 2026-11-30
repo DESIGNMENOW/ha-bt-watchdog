@@ -37,7 +37,24 @@ Welche Thermostate der Watchdog abgeschaltet hat, merkt er sich in einem Text-He
 
 ## Installation
 
-Das Repo ist privat, deshalb funktioniert „Blueprint importieren“ per URL in HA nicht. Die Datei wird von Hand kopiert:
+> **Nicht über HACS.** HACS hat keine Kategorie für Blueprints. Keiner der Typen (Integration, Template usw.) passt.
+
+### Variante A: Import per URL
+
+HA lädt die Datei ohne Anmeldung, deshalb muss das Repo dafür **vorübergehend öffentlich** sein.
+
+1. Stelle das Repo auf GitHub auf öffentlich: *Settings → General → Danger Zone → Change repository visibility → Public*.
+2. Geh in HA zu **Einstellungen → Automationen & Szenen → Blueprints → Blueprint importieren**.
+3. Gib diese URL ein:
+   ```
+   https://github.com/DESIGNMENOW/ha-bt-watchdog/blob/main/blueprints/automation/designmenow/heizung_sensor_watchdog.yaml
+   ```
+4. Klick auf **Vorschau** und dann auf **Blueprint importieren**.
+5. Stelle das Repo danach wieder auf privat. Der importierte Blueprint bleibt in HA erhalten.
+
+**Updates:** Stell das Repo kurz wieder auf öffentlich. Wähle dann in HA beim Blueprint im Drei-Punkte-Menü **Blueprint erneut importieren** und stell das Repo anschließend wieder auf privat.
+
+### Variante B: Von Hand kopieren (Repo bleibt privat)
 
 1. Kopiere `blueprints/automation/designmenow/heizung_sensor_watchdog.yaml` nach
    `/config/blueprints/automation/designmenow/heizung_sensor_watchdog.yaml`
