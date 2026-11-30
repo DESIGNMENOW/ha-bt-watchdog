@@ -312,6 +312,48 @@ triggers:
 
 actions:
   - choose:
+      # ---------- Test: Automation von Hand über "Ausführen" gestartet ----------
+      # Sendet eine Testnachricht an alle Ziele (unabhängig von den
+      # Senden-Schaltern) und zeigt die ermittelten Notify-Dienste als
+      # Benachrichtigung in HA an. Ohne continue_on_error, damit Fehler im
+      # Trace sichtbar werden.
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger is not defined or trigger.id is not defined }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              title: "Watchdog-Test: {{ sensor_name }}"
+              message: >
+                Ermittelte Notify-Dienste:
+                {{ notify_dienste | join(', ') if notify_dienste | count > 0 else 'keine' }}
+
+                Notify-Entitäten:
+                {{ notify_entitaeten | join(', ') if notify_entitaeten | count > 0 else 'keine' }}
+
+                Sensor: {{ sensor_zustand }} | tot: {{ sensor_tot }} |
+                frisch: {{ sensor_frisch }} | Merker: "{{ merker_wert }}" |
+                Heizperiode: {{ states(heizperiode) }} |
+                Senden bei Ausfall: {{ senden_ausfall }} |
+                Senden bei Wiederkehr: {{ senden_zurueck }}
+          - repeat:
+              for_each: "{{ notify_dienste }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  data:
+                    title: "Watchdog-Test"
+                    message: "Testnachricht für {{ sensor_name }} ({{ sensor_zustand }})."
+          - if:
+              - condition: template
+                value_template: "{{ notify_entitaeten | count > 0 }}"
+            then:
+              - action: notify.send_message
+                target:
+                  entity_id: "{{ notify_entitaeten }}"
+                data:
+                  title: "Watchdog-Test"
+                  message: "Testnachricht für {{ sensor_name }} ({{ sensor_zustand }})."
+
       # ---------- Ende der Heizperiode: Merker leeren ----------
       - conditions:
           - condition: trigger

@@ -127,6 +127,15 @@ Für **Reaktion bei Ausfall** gilt:
 
 Arbeitet Better Thermostat mit einem „Local Temperature Offset“ als Kalibrierung, enthält die Temperatur der Thermostate bereits den zuletzt gesetzten Offset. Der Fallback ist dann etwas genauer, aber nicht exakt.
 
+## Benachrichtigung testen
+
+Öffne die Automation und wähle im Drei-Punkte-Menü **Ausführen**. Der Watchdog erkennt den Start von Hand und macht dann zwei Dinge:
+
+- Er sendet eine **Testnachricht** an alle eingetragenen Ziele, auch wenn die Senden-Schalter aus sind.
+- Er legt in HA eine **Benachrichtigung** an (Glocke links unten). Sie zeigt, an welche Notify-Dienste gesendet wird, und den aktuellen Zustand von Sensor, Merker und Heizperiode.
+
+Kommt die Testnachricht nicht an, zeigt der **Trace** der Automation die genaue Fehlermeldung. Im Normalbetrieb werden Versandfehler dagegen ignoriert, damit die Heizungsabschaltung nicht daran scheitert.
+
 ## Hinweise
 
 - **Regelmäßige Prüfung:** Zusätzlich zu den Triggern prüft der Watchdog alle 15 Minuten den Zustand. Dadurch greift er auch nach einem HA-Neustart, beim Einschalten der Heizperiode und wenn ein Trigger verpasst wurde.
