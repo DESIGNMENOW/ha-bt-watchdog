@@ -1,4 +1,4 @@
-# ha-bt-watchdog
+# Home Assistant Watchdog for Better Thermostat
 
 Home-Assistant-Blueprint, der Heizkörper absichert, wenn ein externer Zigbee-Temperatursensor ausfällt.
 
