@@ -1,0 +1,163 @@
+blueprint:
+  name: Heizung – Sensor-Watchdog für Better Thermostat
+  description: >
+    Schaltet ein Better-Thermostat-Gerät aus, wenn dessen externer
+    Temperatursensor offline geht oder sich zu lange nicht meldet, und
+    schaltet es wieder auf Heizen, sobald der Sensor frische Werte liefert.
+    Unterstützt mehrere Better-Thermostat-Entitäten pro Raum. Wieder
+    eingeschaltet werden nur die Thermostate, die der Watchdog selbst
+    abgeschaltet hat (gemerkt in einem Text-Helfer pro Raum).
+  domain: automation
+  input:
+    temp_sensor:
+      name: Temperatursensor
+      description: Der externe Sensor, den Better Thermostat nutzt.
+      selector:
+        entity:
+          domain: sensor
+          device_class: temperature
+    thermostat:
+      name: Better Thermostat(e)
+      description: >
+        Eine oder mehrere climate-Entitäten von Better Thermostat in diesem
+        Raum (nicht die TRVs selbst).
+      selector:
+        entity:
+          domain: climate
+          multiple: true
+    merker:
+      name: Merker (Text-Helfer)
+      description: >
+        Eigener input_text pro Raum, z. B. input_text.watchdog_wohnzimmer,
+        mit maximaler Länge 255. Speichert, welche Thermostate der Watchdog
+        abgeschaltet hat. Leer = Watchdog nicht aktiv.
+      selector:
+        entity:
+          domain: input_text
+    offline_minuten:
+      name: Offline-Verzögerung
+      description: So lange muss der Sensor "unavailable" sein, bevor abgeschaltet wird.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    stale_minuten:
+      name: Maximale Meldepause
+      description: >
+        Meldet sich der Sensor länger als diese Zeit nicht (ohne offline zu
+        sein), wird ebenfalls abgeschaltet. Muss größer sein als das normale
+        Meldeintervall des Sensors.
+      default: 90
+      selector:
+        number:
+          min: 15
+          max: 600
+          unit_of_measurement: min
+    frisch_minuten:
+      name: "Wieder da: Wert jünger als"
+      description: Ein Wert gilt als frisch, wenn er jünger als diese Zeit ist.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    aktion_ausfall:
+      name: Zusätzliche Aktion bei Ausfall
+      description: Z. B. eine Benachrichtigung aufs Handy.
+      default: []
+      selector:
+        action: {}
+    aktion_zurueck:
+      name: Zusätzliche Aktion, wenn der Sensor wieder da ist
+      default: []
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+trigger_variables:
+  sensor: !input temp_sensor
+  stale_minuten: !input stale_minuten
+  frisch_minuten: !input frisch_minuten
+
+variables:
+  thermostat_input: !input thermostat
+  thermostate: >
+    {{ [thermostat_input] if thermostat_input is string else thermostat_input }}
+  merker: !input merker
+  heizende: >
+    {{ thermostate | select('is_state', 'heat') | list }}
+  abgeschaltete: >
+    {{ states(merker).split(',') | map('trim') | reject('eq', '') | list
+       if states(merker) not in ['unknown', 'unavailable'] else [] }}
+
+triggers:
+  # Sensor ist laut z2m-Availability offline
+  - trigger: state
+    entity_id: !input temp_sensor
+    to: "unavailable"
+    for:
+      minutes: !input offline_minuten
+    id: ausfall
+
+  # Sensor ist nicht offline, hat aber zu lange nichts gemeldet
+  - trigger: template
+    value_template: >
+      {% set s = expand(sensor) | first | default(none) %}
+      {{ s is not none
+         and (now() - s.last_reported).total_seconds() > stale_minuten * 60 }}
+    id: ausfall
+
+  # Sensor liefert wieder frische, gültige Werte
+  - trigger: template
+    value_template: >
+      {% set s = expand(sensor) | first | default(none) %}
+      {{ s is not none
+         and s.state not in ['unavailable', 'unknown']
+         and (now() - s.last_reported).total_seconds() < frisch_minuten * 60 }}
+    id: zurueck
+
+actions:
+  - choose:
+      # Ausfall: nur die Thermostate abschalten, die gerade heizen
+      - conditions:
+          - condition: trigger
+            id: ausfall
+          - condition: template
+            value_template: >
+              {{ abgeschaltete | count == 0 and heizende | count > 0 }}
+        sequence:
+          - action: input_text.set_value
+            target:
+              entity_id: "{{ merker }}"
+            data:
+              value: "{{ heizende | join(',') }}"
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: "{{ heizende }}"
+            data:
+              hvac_mode: "off"
+          - sequence: !input aktion_ausfall
+
+      # Sensor zurück: nur die vom Watchdog abgeschalteten wieder einschalten
+      - conditions:
+          - condition: trigger
+            id: zurueck
+          - condition: template
+            value_template: "{{ abgeschaltete | count > 0 }}"
+        sequence:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: "{{ abgeschaltete }}"
+            data:
+              hvac_mode: "heat"
+          - action: input_text.set_value
+            target:
+              entity_id: "{{ merker }}"
+            data:
+              value: ""
+          - sequence: !input aktion_zurueck
