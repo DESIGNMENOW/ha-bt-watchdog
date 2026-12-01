@@ -24,7 +24,7 @@ Stand: 01.12.2026. Diese Datei fasst alles zusammen, was bisher erarbeitet wurde
 | Heizung | Integration **Better Thermostat** (BT), 5 Zigbee-Heizkörperthermostate (TRVs) |
 | Sensoren | 5 verschiedene Zigbee-Temperatur-/Feuchtesensoren (Modelle noch nicht genannt) |
 | Räume | Teils **mehrere Heizkörper/TRVs pro Raum** |
-| Helfer | `input_boolean` für die **Heizperiode** („Heizmodus aktiv in der Winterzeit“). Genaue Entitäts-ID nicht bekannt. |
+| Helfer | `input_boolean` (Schalter-Helfer) für die **Heizperiode** („Heizmodus aktiv in der Winterzeit“). Im Blueprint ausgewählt, Entitäts-ID nicht notiert. |
 
 ### Empfohlene z2m-Konfiguration (configuration.yaml von z2m)
 
@@ -39,7 +39,7 @@ advanced:
   last_seen: ISO_8601
 ```
 
-Ob der Nutzer das schon umgesetzt hat, ist nicht bestätigt.
+`last_seen` ist laut Nutzer aktiviert (01.12.2026). Ob `availability` mit den Timeouts eingeschaltet ist, ist nicht ausdrücklich bestätigt.
 
 ---
 
@@ -106,16 +106,51 @@ README.md                                                        # vollständige
 
 ## 5. Offene Punkte
 
-1. **Push-Nachricht kommt nicht an.** Der Nutzer meldete, dass die Automation auslöst, aber keine Push-Nachricht ankommt. Vermutung: „ausgelöst“ war die 15-Minuten-Prüfung ohne Ausfall, oder der Dienstname `notify.mobile_app_*` passt nicht. Daraufhin wurde der Testmodus eingebaut. **Warten auf das Ergebnis des Testlaufs** (Text der HA-Benachrichtigung bzw. Trace).
-2. **Zweiter Blueprint „Zigbee-Verfügbarkeit“: Vorschlag liegt vor, noch keine Freigabe.**
+### Erledigt (01.12.2026)
+
+- **Push-Nachricht:** Testlauf erfolgreich, Zustellung aufs Smartphone und in HA. Am 01.12. kamen auch echte Meldungen zu Ausfall und Wiederkehr eines Sensors.
+- **Heizperiode:** Schalter-Helfer ist im Blueprint ausgewählt. Bei ausgeschaltetem Helfer getestet: keine Nachricht, wie vorgesehen.
+- **z2m:** `last_seen` aktiviert.
+
+### Offen
+
+1. **Zweiter Blueprint „Zigbee-Verfügbarkeit“: Vorschlag liegt vor, noch keine Freigabe.**
    - Empfohlen: MQTT-Trigger auf `zigbee2mqtt/+/availability`. Damit sind automatisch alle z2m-Geräte erfasst. Die Payload ist bei z2m 2.x JSON `{"state":"online"|"offline"}`, bei Legacy einfacher Text. Beides behandeln.
    - Bausteine: Ausschlussliste, Flatterschutz, Router hervorheben, Tageszusammenfassung, Dashboard-Sensor „Zigbee-Geräte offline“, Batteriewarnung, dieselben Benachrichtigungsziele und Testmodus wie im Watchdog.
    - Hinweis: Fernbedienungen und Taster melden sich selten. Sie gehören auf die Ausschlussliste oder bekommen in z2m einen eigenen Timeout pro Gerät.
-   - Offene Frage an den Nutzer: alles davon oder nur ein Teil? Eigenes Repo oder im selben Repo?
-3. **Weitere Ideen** (nicht beauftragt): maximale Heizdauer (Thermostat lange auf Heizen, Raumtemperatur steigt nicht), Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG.
-4. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
+   - Offene Frage an den Nutzer: alles davon oder nur ein Teil?
+   - **Repo-Frage:** Nutzer fragt, ob ein gemeinsames Repo für alle HA-Blueprints, Snippets usw. reicht. Empfehlung von Claude (01.12.2026): ein gemeinsames Repo, siehe Strukturvorschlag unten. Umbau erst nach Freigabe.
+2. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
+3. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
+4. Unklar, ob z2m-`availability` mit den empfohlenen Timeouts eingeschaltet ist (Voraussetzung dafür, dass Sensoren `unavailable` werden und für den Blueprint „Zigbee-Verfügbarkeit“).
 
----
+### Strukturvorschlag gemeinsames Repo (noch nicht umgesetzt)
+
+```
+README.md                        # Übersicht: Tabelle aller Bausteine, Installation allgemein
+docs/Projektkontext.md
+blueprints/automation/designmenow/
+  heizung_sensor_watchdog.yaml
+  zigbee_verfuegbarkeit.yaml     # neu
+templates/
+  temperatur_regelung.yaml
+docs/blueprints/
+  heizung_sensor_watchdog.md     # bisheriges README, ausführlich
+  zigbee_verfuegbarkeit.md
+```
+
+- Repo umbenennen, z. B. `ha-blueprints` oder `home-assistant`. GitHub leitet alte URLs weiter, die Import-URL im README trotzdem anpassen.
+- Blueprint-Pfade bleiben gleich, bestehende Automationen sind nicht betroffen.
+- Versionierung dann pro Blueprint (Tags wie `watchdog-v1.2`, `version` im Beschreibungstext) statt pro Repo.
+
+### Bewertung der weiteren Ideen
+
+| Idee | Nutzen | Aufwand | Empfehlung |
+|---|---|---|---|
+| Maximale Heizdauer | Fängt Fälle, die der Watchdog nicht sieht: Sensor meldet weiter, aber falsch, Fenster offen, Ventil klemmt. | Mittel. Eigener Blueprint, Raumtemperatur-Verlauf vergleichen (Anstieg nach X h < Y K). | Ja, als Nächstes nach „Zigbee-Verfügbarkeit“. |
+| Plausibilitätsprüfung | Erkennt eingefrorene oder unsinnige Werte (Sprünge, außerhalb 5–35 °C, Abweichung zum TRV-Wert). | Mittel bis hoch, viele Fehlalarme ohne Feinabstimmung. | Später, teils durch maximale Heizdauer abgedeckt. |
+| Dashboard-Übersichtskarte | Zustand aller Sensoren, Merker und Quellen auf einen Blick. | Gering. Markdown- oder Entities-Karte als YAML-Snippet. | Ja, kleiner Aufwand, gut kombinierbar mit Dashboard-Sensor aus „Zigbee-Verfügbarkeit“. |
+| Tags und CHANGELOG | Nachvollziehbar, was sich geändert hat und wann Automationen angepasst werden müssen. | Gering. | Ja, spätestens beim Umbau zum gemeinsamen Repo. |
 
 ## 6. Technische Erkenntnisse
 
