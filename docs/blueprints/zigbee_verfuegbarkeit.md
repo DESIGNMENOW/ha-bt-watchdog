@@ -77,9 +77,19 @@ Automation öffnen, im Drei-Punkte-Menü **Ausführen**. Es kommt eine Testnachr
 
 ## Dashboard-Sensor „Zigbee-Geräte offline“ (optional)
 
-1. Block aus `templates/zigbee_offline.yaml` in die `configuration.yaml` unter `template:` kopieren.
-2. Anpassen: `ausschluss` (3×, gleiche Liste, Gerätenamen wie in HA angezeigt, kleingeschrieben) und `schwelle` für die Batteriewarnung.
-3. **Entwicklerwerkzeuge → YAML → Konfiguration prüfen**, dann **Template-Entitäten** neu laden.
+Der Sensor wird in YAML angelegt, nicht über die Oberfläche.
+
+1. **Datei öffnen:** `/config/configuration.yaml` mit dem File-Editor- oder Studio-Code-Server-Add-on öffnen.
+2. **Prüfen, wie `template:` eingebunden ist:**
+   - Steht dort noch kein `template:`, den ganzen Inhalt von [`templates/zigbee_offline.yaml`](../../templates/zigbee_offline.yaml) ab der Zeile `template:` ans Ende der Datei kopieren.
+   - Steht dort schon `template:` mit Einträgen darunter, nur den Teil ab `- triggers:` darunter einfügen, auf gleicher Einrückung wie die vorhandenen Einträge.
+   - Steht dort `template: !include templates.yaml`, den Teil ab `- triggers:` in die `templates.yaml` einfügen, ohne Einrückung.
+3. **Anpassen (optional):**
+   - `{% set ausschluss = [] %}` kommt dreimal vor. Überall dieselbe Liste eintragen, Gerätenamen wie in HA angezeigt und kleingeschrieben, z. B. `{% set ausschluss = ['fernbedienung bad', 'taster flur'] %}`.
+   - `{% set schwelle = 20 %}`: Batteriewarnung in Prozent.
+4. **Prüfen:** Entwicklerwerkzeuge → YAML → **Konfiguration prüfen**. Es darf kein Fehler erscheinen.
+5. **Laden:** Entwicklerwerkzeuge → YAML → **Template-Entitäten** neu laden. Ein Neustart ist nicht nötig.
+6. **Kontrolle:** Entwicklerwerkzeuge → Zustände, nach `zigbee` suchen. Spätestens nach einer Minute hat der Sensor einen Wert (Zahl der Geräte, die offline sind).
 
 Der Sensor `sensor.zigbee_gerate_offline` zählt die Geräte, die gerade offline sind. Die Attribute `geraete` und `batterie_schwach` enthalten die Namen. Er aktualisiert sich jede Minute. Beispiel für eine Karte:
 
