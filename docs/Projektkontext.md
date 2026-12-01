@@ -39,7 +39,7 @@ advanced:
   last_seen: ISO_8601
 ```
 
-`last_seen` ist laut Nutzer aktiviert (01.12.2026). Ob `availability` mit den Timeouts eingeschaltet ist, ist nicht ausdrücklich bestätigt.
+`last_seen` ist laut Nutzer aktiviert (01.12.2026). `availability` ist aktiv, Nutzer nennt Timeout 10 min (vermutlich `active`). Wert für `passive` (Batteriegeräte, empfohlen 120 min) nicht bestätigt.
 
 ---
 
@@ -114,7 +114,7 @@ docs/Projektkontext.md
 
 - **Push-Nachricht:** Testlauf erfolgreich, Zustellung aufs Smartphone und in HA. Am 01.12. kamen auch echte Meldungen zu Ausfall und Wiederkehr eines Sensors.
 - **Heizperiode:** Schalter-Helfer ist im Blueprint ausgewählt. Bei ausgeschaltetem Helfer getestet: keine Nachricht, wie vorgesehen.
-- **z2m:** `last_seen` aktiviert.
+- **z2m:** `last_seen` und `availability` aktiviert.
 - **Repo-Umbau:** Gemeinsames Repo `ha-toolbox` mit README als Übersicht, Doku pro Baustein, CHANGELOG und Tags.
 
 ### Offen
@@ -127,7 +127,7 @@ docs/Projektkontext.md
    - Kommt ins gemeinsame Repo `ha-toolbox`.
 2. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
 3. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
-4. Unklar, ob z2m-`availability` mit den empfohlenen Timeouts eingeschaltet ist (Voraussetzung dafür, dass Sensoren `unavailable` werden und für den Blueprint „Zigbee-Verfügbarkeit“).
+4. z2m-`availability` aktiv (10 min). Offen: Ist `passive` für Batteriegeräte separat höher gesetzt? Bei 10 min für alle würden Batteriesensoren fälschlich `unavailable`.
 
 ### Bewertung der weiteren Ideen
 
