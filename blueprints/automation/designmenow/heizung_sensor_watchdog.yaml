@@ -9,7 +9,12 @@ blueprint:
     frische Werte liefert, werden nur die vom Watchdog abgeschalteten
     Thermostate wieder auf Heizen gestellt. Läuft nur, solange der
     Heizperiode-Helfer eingeschaltet ist.
+
+    Version: watchdog-v1.0
   domain: automation
+  source_url: https://github.com/DESIGNMENOW/ha-toolbox/blob/main/blueprints/automation/designmenow/heizung_sensor_watchdog.yaml
+  homeassistant:
+    min_version: 2024.10.0
   input:
     # ------------------------------------------------------------------
     grundeinstellungen:

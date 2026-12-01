@@ -54,18 +54,21 @@ Temperatursensoren verlieren gelegentlich die Zigbee-Verbindung. HA behält den 
 
 ---
 
-## 4. Repo `DESIGNMENOW/ha-bt-watchdog`
+## 4. Repo `DESIGNMENOW/ha-toolbox`
 
-- URL: https://github.com/DESIGNMENOW/ha-bt-watchdog (privat)
-- Branch: `main`, letzter Stand `c335155` („Testmodus: manuelles Ausführen …“)
-- README-Titel: „Home Assistant Watchdog for Better Thermostat“
+- URL: https://github.com/DESIGNMENOW/ha-toolbox (privat). Hieß bis 01.12.2026 `ha-bt-watchdog`.
+- Gemeinsames Repo für alle HA-Blueprints, Template-Vorlagen und Snippets (Entscheidung 01.12.2026).
+- Branch: `main`. Versionierung pro Baustein mit Tags `<baustein>-v<version>`, aktuell `watchdog-v1.0`. Änderungen in `CHANGELOG.md`.
 
 ### Struktur
 
 ```
+README.md                                                        # Übersicht aller Bausteine, Installation allgemein
+CHANGELOG.md
 blueprints/automation/designmenow/heizung_sensor_watchdog.yaml   # Watchdog-Blueprint
 templates/temperatur_regelung.yaml                               # Vorlage Fallback-Template-Sensor
-README.md                                                        # vollständige Doku auf Deutsch
+docs/blueprints/heizung_sensor_watchdog.md                       # Doku Watchdog und Fallback-Sensor
+docs/Projektkontext.md
 ```
 
 ### Watchdog-Blueprint: Funktionsumfang
@@ -97,9 +100,10 @@ README.md                                                        # vollständige
 
 - **Nicht über HACS.** HACS hat keine Blueprint-Kategorie, und „Integration“ oder „Template“ passen nicht.
 - **Variante A:** Repo vorübergehend auf öffentlich stellen, in HA „Blueprint importieren“ mit
-  `https://github.com/DESIGNMENOW/ha-bt-watchdog/blob/main/blueprints/automation/designmenow/heizung_sensor_watchdog.yaml`,
+  `https://github.com/DESIGNMENOW/ha-toolbox/blob/main/blueprints/automation/designmenow/heizung_sensor_watchdog.yaml`,
   danach wieder auf privat stellen. Updates laufen über „Blueprint erneut importieren“, ebenfalls mit dem Repo kurz auf öffentlich.
 - **Variante B:** Die Datei von Hand nach `/config/blueprints/automation/designmenow/` kopieren.
+- Der Blueprint enthält `source_url` (neue URL) und `min_version: 2024.10.0`.
 - Nach dem letzten großen Update muss jede bestehende Automation einmal geöffnet werden: Heizperiode eintragen und die Benachrichtigung neu einrichten. Die alten Felder `benachrichtigen` und `notify_dienst` gibt es nicht mehr.
 
 ---
@@ -111,6 +115,7 @@ README.md                                                        # vollständige
 - **Push-Nachricht:** Testlauf erfolgreich, Zustellung aufs Smartphone und in HA. Am 01.12. kamen auch echte Meldungen zu Ausfall und Wiederkehr eines Sensors.
 - **Heizperiode:** Schalter-Helfer ist im Blueprint ausgewählt. Bei ausgeschaltetem Helfer getestet: keine Nachricht, wie vorgesehen.
 - **z2m:** `last_seen` aktiviert.
+- **Repo-Umbau:** Gemeinsames Repo `ha-toolbox` mit README als Übersicht, Doku pro Baustein, CHANGELOG und Tags.
 
 ### Offen
 
@@ -119,29 +124,10 @@ README.md                                                        # vollständige
    - Bausteine: Ausschlussliste, Flatterschutz, Router hervorheben, Tageszusammenfassung, Dashboard-Sensor „Zigbee-Geräte offline“, Batteriewarnung, dieselben Benachrichtigungsziele und Testmodus wie im Watchdog.
    - Hinweis: Fernbedienungen und Taster melden sich selten. Sie gehören auf die Ausschlussliste oder bekommen in z2m einen eigenen Timeout pro Gerät.
    - Offene Frage an den Nutzer: alles davon oder nur ein Teil?
-   - **Repo-Frage:** Nutzer fragt, ob ein gemeinsames Repo für alle HA-Blueprints, Snippets usw. reicht. Empfehlung von Claude (01.12.2026): ein gemeinsames Repo, siehe Strukturvorschlag unten. Umbau erst nach Freigabe.
+   - Kommt ins gemeinsame Repo `ha-toolbox`.
 2. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
 3. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
 4. Unklar, ob z2m-`availability` mit den empfohlenen Timeouts eingeschaltet ist (Voraussetzung dafür, dass Sensoren `unavailable` werden und für den Blueprint „Zigbee-Verfügbarkeit“).
-
-### Strukturvorschlag gemeinsames Repo (noch nicht umgesetzt)
-
-```
-README.md                        # Übersicht: Tabelle aller Bausteine, Installation allgemein
-docs/Projektkontext.md
-blueprints/automation/designmenow/
-  heizung_sensor_watchdog.yaml
-  zigbee_verfuegbarkeit.yaml     # neu
-templates/
-  temperatur_regelung.yaml
-docs/blueprints/
-  heizung_sensor_watchdog.md     # bisheriges README, ausführlich
-  zigbee_verfuegbarkeit.md
-```
-
-- Repo umbenennen, z. B. `ha-blueprints` oder `home-assistant`. GitHub leitet alte URLs weiter, die Import-URL im README trotzdem anpassen.
-- Blueprint-Pfade bleiben gleich, bestehende Automationen sind nicht betroffen.
-- Versionierung dann pro Blueprint (Tags wie `watchdog-v1.2`, `version` im Beschreibungstext) statt pro Repo.
 
 ### Bewertung der weiteren Ideen
 
@@ -150,7 +136,7 @@ docs/blueprints/
 | Maximale Heizdauer | Fängt Fälle, die der Watchdog nicht sieht: Sensor meldet weiter, aber falsch, Fenster offen, Ventil klemmt. | Mittel. Eigener Blueprint, Raumtemperatur-Verlauf vergleichen (Anstieg nach X h < Y K). | Ja, als Nächstes nach „Zigbee-Verfügbarkeit“. |
 | Plausibilitätsprüfung | Erkennt eingefrorene oder unsinnige Werte (Sprünge, außerhalb 5–35 °C, Abweichung zum TRV-Wert). | Mittel bis hoch, viele Fehlalarme ohne Feinabstimmung. | Später, teils durch maximale Heizdauer abgedeckt. |
 | Dashboard-Übersichtskarte | Zustand aller Sensoren, Merker und Quellen auf einen Blick. | Gering. Markdown- oder Entities-Karte als YAML-Snippet. | Ja, kleiner Aufwand, gut kombinierbar mit Dashboard-Sensor aus „Zigbee-Verfügbarkeit“. |
-| Tags und CHANGELOG | Nachvollziehbar, was sich geändert hat und wann Automationen angepasst werden müssen. | Gering. | Ja, spätestens beim Umbau zum gemeinsamen Repo. |
+| Tags und CHANGELOG | Nachvollziehbar, was sich geändert hat und wann Automationen angepasst werden müssen. | Gering. | Erledigt mit `watchdog-v1.0`. |
 
 ## 6. Technische Erkenntnisse
 
