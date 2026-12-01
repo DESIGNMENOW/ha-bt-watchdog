@@ -1,5 +1,7 @@
 # Hinweise für Claude
 
+**Zu Beginn jeder Sitzung `docs/Projektkontext.md` lesen.** Dort stehen Setup, Entscheidungen und offene Punkte.
+
 - Sprache: Deutsch, auch in Blueprint-Texten, README, Kommentaren und Commit-Nachrichten.
 - Privates Ablage-Repo: Committen und Pushen auf `main` ist erwünscht.
 - Blueprints liegen unter `blueprints/automation/designmenow/`, Vorlagen für Template-Sensoren unter `templates/`.
