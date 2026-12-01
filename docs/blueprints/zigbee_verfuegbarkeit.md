@@ -77,7 +77,39 @@ Automation öffnen, im Drei-Punkte-Menü **Ausführen**. Es kommt eine Testnachr
 
 ## Dashboard-Sensor „Zigbee-Geräte offline“ (optional)
 
-Der Sensor wird in YAML angelegt, nicht über die Oberfläche.
+Zwei Wege: über die Oberfläche (ohne Datei-Bearbeitung, nur die Anzahl) oder in YAML (Anzahl plus Namen als Attribute).
+
+### Variante A: Template-Helfer in der Oberfläche
+
+Ein Template-Helfer aus der Oberfläche hat keine Attribute. Er liefert nur die Anzahl. Das reicht für Verlauf, Badge und bedingte Karten. Die Namen kann die Dashboard-Karte selbst ermitteln.
+
+1. Einstellungen → Geräte & Dienste → Helfer → **Helfer erstellen** → **Template** → **Template-Sensor**.
+2. Name: `Zigbee-Geräte offline`, Maßeinheit: `Geräte`, Zustandsklasse: `Messung`.
+3. Als Zustandsvorlage einfügen (Ausschlussliste in der ersten Zeile anpassen):
+
+   ```jinja
+   {% set ausschluss = [] %}
+   {% set ns = namespace(n=0) %}
+   {% for d in integration_entities('mqtt') | map('device_id') | reject('none') | unique %}
+     {% set name = device_attr(d, 'name_by_user') or device_attr(d, 'name') or d %}
+     {% if (device_attr(d, 'identifiers') | string) is search('zigbee2mqtt_0x')
+           and (name | lower) not in ausschluss %}
+       {% set werte = device_entities(d) | map('states') | list %}
+       {% if werte | select('eq', 'unavailable') | list | count > 0
+             and werte | reject('in', ['unavailable', 'unknown']) | list | count == 0 %}
+         {% set ns.n = ns.n + 1 %}
+       {% endif %}
+     {% endif %}
+   {% endfor %}
+   {{ ns.n }}
+   ```
+
+4. Die Vorschau zeigt sofort die aktuelle Zahl. **Absenden**.
+
+Der Helfer aktualisiert sich, sobald sich eine der Entitäten ändert, nicht im Minutentakt.
+
+### Variante B: YAML mit Attributen
+
 
 1. **Datei öffnen:** `/config/configuration.yaml` mit dem File-Editor- oder Studio-Code-Server-Add-on öffnen.
 2. **Prüfen, wie `template:` eingebunden ist:**
@@ -91,7 +123,7 @@ Der Sensor wird in YAML angelegt, nicht über die Oberfläche.
 5. **Laden:** Entwicklerwerkzeuge → YAML → **Template-Entitäten** neu laden. Ein Neustart ist nicht nötig.
 6. **Kontrolle:** Entwicklerwerkzeuge → Zustände, nach `zigbee` suchen. Spätestens nach einer Minute hat der Sensor einen Wert (Zahl der Geräte, die offline sind).
 
-Der Sensor `sensor.zigbee_gerate_offline` zählt die Geräte, die gerade offline sind. Die Attribute `geraete` und `batterie_schwach` enthalten die Namen. Er aktualisiert sich jede Minute. Beispiel für eine Karte:
+Bei Variante B zählt der Sensor `sensor.zigbee_gerate_offline` die Geräte, die gerade offline sind. Die Attribute `geraete` und `batterie_schwach` enthalten die Namen. Er aktualisiert sich jede Minute. Beispiel für eine Karte:
 
 ```yaml
 type: markdown
