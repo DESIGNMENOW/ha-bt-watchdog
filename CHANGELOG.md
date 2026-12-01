@@ -2,6 +2,17 @@
 
 Versioniert wird pro Baustein. Tags: `<baustein>-v<version>`.
 
+## Dashboard (`heizung_zigbee.yaml`, `watchdog_zuruecksetzen.yaml`)
+
+### dashboard-v1.0 – 01.12.2026
+
+Erste Version. In HA noch nicht getestet.
+
+- Warnungen (rot/orange), nur sichtbar bei Störungen
+- Heizungs-Tabelle mit Räumen aus HA-Bereichen: Temperatur, letzte Meldung, Quelle, Watchdog-Status, Thermostate
+- Zigbee: Geräte offline, Batterie schwach
+- Knöpfe: Watchdogs testen, Zigbee testen, Watchdogs zurücksetzen (Skript)
+
 ## Zigbee-Verfügbarkeit (`zigbee_verfuegbarkeit.yaml`, `zigbee_offline.yaml`)
 
 ### zigbee-v1.0 – 01.12.2026

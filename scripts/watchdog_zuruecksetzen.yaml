@@ -1,0 +1,40 @@
+# Skript "Watchdogs zurücksetzen"
+#
+# Setzt alle Watchdog-Merker (input_text.watchdog_*) zurück. Thermostate, die
+# ein Watchdog abgeschaltet hat, gehen wieder auf Heizen. Ist ein Sensor noch
+# ausgefallen, greift der Watchdog bei der nächsten Prüfung (spätestens nach
+# 15 Minuten) erneut.
+#
+# Anlegen ohne Datei-Bearbeitung: Einstellungen → Automationen & Szenen →
+# Skripte → Skript erstellen → Drei-Punkte-Menü → "In YAML bearbeiten",
+# Inhalt ab "alias:" einfügen, speichern. Die Entitäts-ID muss
+# script.watchdog_zuruecksetzen sein (beim Speichern prüfen).
+
+alias: Watchdogs zurücksetzen
+description: Leert alle Watchdog-Merker und schaltet abgeschaltete Thermostate wieder ein.
+icon: mdi:restore
+mode: single
+sequence:
+  - repeat:
+      for_each: >
+        {{ states.input_text | map(attribute='entity_id')
+           | select('match', 'input_text\\.watchdog') | list }}
+      sequence:
+        - variables:
+            thermostate: >
+              {{ states(repeat.item).split(',') | map('trim')
+                 | select('match', 'climate\\.') | list }}
+        - if:
+            - condition: template
+              value_template: "{{ thermostate | count > 0 }}"
+          then:
+            - action: climate.set_hvac_mode
+              target:
+                entity_id: "{{ thermostate }}"
+              data:
+                hvac_mode: heat
+        - action: input_text.set_value
+          target:
+            entity_id: "{{ repeat.item }}"
+          data:
+            value: ""

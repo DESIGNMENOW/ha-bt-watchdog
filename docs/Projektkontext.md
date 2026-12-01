@@ -128,9 +128,10 @@ docs/Projektkontext.md
    - Ausschlussliste als Blueprint-Eingabe, jederzeit in der Automation änderbar: Geräteauswahl (`integration: mqtt`, mehrfach) plus Textliste mit z2m-Friendly-Names. Der Trigger liefert den z2m-Namen aus dem Topic, der vom HA-Gerätenamen abweichen kann, deshalb beides.
    - Hinweis: Fernbedienungen und Taster melden sich selten. Sie gehören auf die Ausschlussliste oder bekommen in z2m einen eigenen Timeout pro Gerät.
    - Umsetzung: Netzstrom-Geräte = Geräte ohne Batterie-Entität (Heuristik für Router). Offline in Zusammenfassung/Dashboard = alle Entitäten `unavailable`. Wiederkehr per `wait_for_trigger`, geht bei HA-Neustart verloren. Nach HA-Neustart werden offline Geräte erneut gemeldet (retained MQTT).
-2. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
-3. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
-4. z2m `passive`-Timeout am 01.12.2026 auf 120 min gesetzt, z2m-Neustart stand noch aus.
+2. **Dashboard „Heizung & Zigbee“: gebaut am 01.12.2026 (`dashboard-v1.0`), Test durch Nutzer steht aus.** Prototyp als Artifact abgenommen. Doku: `docs/dashboards/heizung_zigbee.md`. Räume per HA-Bereich, Merker per `input_text.watchdog_*` im Bereich oder `input_text.watchdog_<bereich>`. Abweichung vom Prototyp: ein Knopf „Watchdogs zurücksetzen“ (Skript) statt eines Knopfs pro Zeile, weil Markdown-Karten keine Knöpfe haben. Nutzer hat den Zigbee-Offline-Sensor als UI-Template-Helfer angelegt, er zeigte 12 Geräte offline: Ursache ungeklärt.
+3. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
+4. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
+5. z2m `passive`-Timeout am 01.12.2026 auf 120 min gesetzt, z2m-Neustart stand noch aus.
 
 ### Bewertung der weiteren Ideen
 
@@ -138,7 +139,7 @@ docs/Projektkontext.md
 |---|---|---|---|
 | Maximale Heizdauer | Fängt Fälle, die der Watchdog nicht sieht: Sensor meldet weiter, aber falsch, Fenster offen, Ventil klemmt. | Mittel. Eigener Blueprint, Raumtemperatur-Verlauf vergleichen (Anstieg nach X h < Y K). | Ja, als Nächstes nach „Zigbee-Verfügbarkeit“. |
 | Plausibilitätsprüfung | Erkennt eingefrorene oder unsinnige Werte (Sprünge, außerhalb 5–35 °C, Abweichung zum TRV-Wert). | Mittel bis hoch, viele Fehlalarme ohne Feinabstimmung. | Später, teils durch maximale Heizdauer abgedeckt. |
-| Dashboard-Übersichtskarte | Zustand aller Sensoren, Merker und Quellen auf einen Blick. | Gering. Markdown- oder Entities-Karte als YAML-Snippet. | Ja, kleiner Aufwand, gut kombinierbar mit Dashboard-Sensor aus „Zigbee-Verfügbarkeit“. |
+| Dashboard-Übersichtskarte | Zustand aller Sensoren, Merker und Quellen auf einen Blick. | Gering. | Erledigt mit `dashboard-v1.0`. |
 | Tags und CHANGELOG | Nachvollziehbar, was sich geändert hat und wann Automationen angepasst werden müssen. | Gering. | Erledigt mit `watchdog-v1.0`. |
 
 ## 6. Technische Erkenntnisse

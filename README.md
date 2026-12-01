@@ -9,6 +9,7 @@ Sammlung von Home-Assistant-Bausteinen: Blueprints, Vorlagen für Template-Senso
 | Heizung – Sensor-Watchdog für Better Thermostat | Blueprint | Schaltet die Heizung ab oder benachrichtigt, wenn ein externer Zigbee-Temperatursensor ausfällt | `watchdog-v1.0` | [Doku](docs/blueprints/heizung_sensor_watchdog.md) |
 | Zigbee – Verfügbarkeit überwachen | Blueprint | Meldet, wenn z2m-Geräte offline gehen und wiederkommen, tägliche Zusammenfassung mit Batteriewarnung | `zigbee-v1.0` | [Doku](docs/blueprints/zigbee_verfuegbarkeit.md) |
 | Dashboard-Sensor „Zigbee-Geräte offline“ | Template-Vorlage | Zählt die z2m-Geräte, die gerade offline sind (gehört zur Zigbee-Überwachung) | `zigbee-v1.0` | [Doku](docs/blueprints/zigbee_verfuegbarkeit.md#dashboard-sensor-zigbee-geräte-offline-optional) |
+| Dashboard „Heizung & Zigbee“ | Dashboard-Ansicht + Skript | Warnungen, Räume mit Watchdog-Status, Zigbee offline und Batterie, Test-Knöpfe. Räume per HA-Bereich erkannt | `dashboard-v1.0` | [Doku](docs/dashboards/heizung_zigbee.md) |
 | Fallback-Temperatursensor | Template-Vorlage | Regelt bei Sensorausfall mit der Temperatur der Thermostate weiter (gehört zum Watchdog) | `watchdog-v1.0` | [Doku](docs/blueprints/heizung_sensor_watchdog.md#einrichtung-des-fallback-template-sensors-optional) |
 
 Änderungen stehen im [CHANGELOG](CHANGELOG.md). Versioniert wird pro Baustein mit Tags im Format `<baustein>-v<version>`, z. B. `watchdog-v1.0`.
@@ -78,8 +79,14 @@ docs/
 ├── blueprints/
 │   ├── heizung_sensor_watchdog.md         # Doku Watchdog und Fallback-Sensor
 │   └── zigbee_verfuegbarkeit.md           # Doku Zigbee-Verfügbarkeit
+├── dashboards/
+│   └── heizung_zigbee.md                  # Doku Dashboard
 └── Projektkontext.md                      # Setup, Entscheidungen, offene Punkte
 CHANGELOG.md
+dashboards/
+└── heizung_zigbee.yaml                    # Dashboard-Ansicht Heizung & Zigbee
+scripts/
+└── watchdog_zuruecksetzen.yaml            # Skript für den Knopf „Watchdogs zurücksetzen“
 ```
 
 Neue Bausteine: Datei im passenden Ordner, Doku unter `docs/blueprints/` (bzw. `docs/templates/`, `docs/snippets/`), Zeile in der Tabelle oben, Eintrag im CHANGELOG.

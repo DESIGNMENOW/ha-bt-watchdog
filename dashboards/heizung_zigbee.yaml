@@ -1,0 +1,235 @@
+# Dashboard-Ansicht "Heizung & Zigbee"
+#
+# Einbinden: Dashboard öffnen → Stift (Bearbeiten) → Drei-Punkte-Menü →
+# "Raw-Konfigurationseditor". Den Block unter "views:" einfügen (ab "- title:").
+# Anleitung: docs/dashboards/heizung_zigbee.md
+#
+# Anpassen:
+#   (1) input_boolean.heizperiode  -> dein Heizperiode-Helfer (1x)
+#   (2) automation.watchdog_*      -> deine Watchdog-Automationen (Knopf "Watchdogs testen")
+#   (3) automation.zigbee_*        -> deine Zigbee-Automation (Knopf "Zigbee testen")
+#   (4) ausschluss / schwelle      -> wie im Zigbee-Blueprint (je 2x, Karten "Warnungen" und "Zigbee")
+#
+# Räume werden über die HA-Bereiche erkannt: Ein Bereich erscheint, sobald er
+# eine Better-Thermostat-Entität enthält.
+
+views:
+  - title: Heizung & Zigbee
+    path: heizung-zigbee
+    icon: mdi:radiator
+    type: masonry
+    max_columns: 2
+    cards:
+      # ----------------------------------------------------------------
+      # Warnungen (leer, wenn alles in Ordnung ist)
+      # ----------------------------------------------------------------
+      - type: markdown
+        show_empty: false
+        content: |-
+          {%- set ausschluss = [] -%}
+          {%- set schwelle = 20 -%}
+          {%- set bt_alle = integration_entities('better_thermostat') -%}
+          {%- set ns = namespace(heiz=[], gemeldet=[], off=[], bat=[]) -%}
+          {%- for a in areas() -%}
+            {%- set ae = area_entities(a) -%}
+            {%- set bt = ae | select('in', bt_alle) | list -%}
+            {%- if bt | count > 0 -%}
+              {%- set m = (ae | select('match', 'input_text\\.watchdog') | list
+                           + ['input_text.watchdog_' ~ a]) | select('has_value') | first | default('') -%}
+              {%- set mw = states(m) | trim if m else '' -%}
+              {%- if mw == 'gemeldet' -%}
+                {%- set ns.gemeldet = ns.gemeldet + [area_name(a)] -%}
+              {%- elif mw != '' -%}
+                {%- set ab = mw.split(',') | map('trim') | select('match', 'climate\\.')
+                             | map('state_attr', 'friendly_name') | map('default', '?') | join(', ') -%}
+                {%- set ns.heiz = ns.heiz + [area_name(a) ~ ': Heizung abgeschaltet (' ~ ab ~ ')'] -%}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- for d in integration_entities('mqtt') | map('device_id') | reject('none') | unique -%}
+            {%- set name = device_attr(d, 'name_by_user') or device_attr(d, 'name') or d -%}
+            {%- if (device_attr(d, 'identifiers') | string) is search('zigbee2mqtt_0x')
+                  and (name | lower) not in ausschluss -%}
+              {%- set ents = device_entities(d) -%}
+              {%- set werte = ents | map('states') | list -%}
+              {%- set akku = namespace(da=false) -%}
+              {%- for e in ents if state_attr(e, 'device_class') == 'battery' -%}
+                {%- set akku.da = true -%}
+                {%- if states(e) | is_number and states(e) | float < schwelle -%}
+                  {%- set ns.bat = ns.bat + [name ~ ' ' ~ (states(e) | int) ~ ' %'] -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {%- if werte | select('eq', 'unavailable') | list | count > 0
+                    and werte | reject('in', ['unavailable', 'unknown']) | list | count == 0 -%}
+                {%- set ns.off = ns.off + [name ~ (' (Netzstrom, vermutlich Router)' if not akku.da else '')] -%}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- for t in ns.heiz %}
+          <ha-alert alert-type="error" title="Sensor ausgefallen">{{ t }}. Schaltet automatisch wieder ein, sobald der Sensor meldet.</ha-alert>
+          {% endfor -%}
+          {%- if ns.gemeldet | count > 0 %}
+          <ha-alert alert-type="warning" title="Fallback aktiv">{{ ns.gemeldet | join(', ') }}: Sensor ausgefallen, Regelung läuft über die Thermostate.</ha-alert>
+          {% endif -%}
+          {%- if ns.off | count > 0 or ns.bat | count > 0 %}
+          <ha-alert alert-type="warning" title="Zigbee: {{ ns.off | count }} offline, {{ ns.bat | count }} Batterie schwach">{{ (ns.off + ns.bat) | join(' · ') }}</ha-alert>
+          {% endif -%}
+
+      # ----------------------------------------------------------------
+      # Heizperiode
+      # ----------------------------------------------------------------
+      - type: tile
+        entity: input_boolean.heizperiode
+        name: Heizperiode
+        icon: mdi:radiator
+        features:
+          - type: toggle
+
+      # ----------------------------------------------------------------
+      # Heizung: eine Zeile pro Bereich mit Better Thermostat
+      # ----------------------------------------------------------------
+      - type: markdown
+        title: Heizung
+        content: |-
+          {%- set bt_alle = integration_entities('better_thermostat') -%}
+          {%- set ns = namespace(zeilen=[]) -%}
+          {%- for a in areas() | sort -%}
+            {%- set ae = area_entities(a) -%}
+            {%- set bt = ae | select('in', bt_alle) | list -%}
+            {%- if bt | count > 0 -%}
+              {#- Merker: input_text.watchdog_* im Bereich, sonst input_text.watchdog_<bereich> -#}
+              {%- set m = (ae | select('match', 'input_text\\.watchdog') | list
+                           + ['input_text.watchdog_' ~ a]) | select('has_value') | first | default('') -%}
+              {%- set mw = states(m) | trim if m else none -%}
+              {#- Sensoren: Temperatursensoren im Bereich ohne Thermostat-Gerät -#}
+              {%- set s = namespace(echt=none, fallback=none) -%}
+              {%- for e in ae | select('match', 'sensor\\.') | sort
+                    if state_attr(e, 'device_class') == 'temperature' and e not in bt_alle -%}
+                {%- if state_attr(e, 'quelle') is not none -%}
+                  {%- if s.fallback is none %}{% set s.fallback = e %}{% endif -%}
+                {%- elif s.echt is none
+                      and device_entities(device_id(e) or '') | select('match', 'climate\\.') | list | count == 0 -%}
+                  {%- set s.echt = e -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {%- if s.echt -%}
+                {%- set st = expand(s.echt) | first -%}
+                {%- set temp = (st.state | replace('.', ',') ~ ' °C') if st.state | is_number else '**nicht verfügbar**' -%}
+                {%- set alter = ((now() - st.last_reported).total_seconds() / 60) | int -%}
+                {%- set meldung = 'vor ' ~ alter ~ ' min' -%}
+              {%- else -%}
+                {%- set t = state_attr(bt | first, 'current_temperature') -%}
+                {%- set temp = (t | string | replace('.', ',') ~ ' °C') if t is not none else '–' -%}
+                {%- set meldung = '–' -%}
+              {%- endif -%}
+              {%- set quelle = 'Thermostat (Fallback)'
+                    if s.fallback and state_attr(s.fallback, 'quelle') == 'thermostat' else 'extern' -%}
+              {%- if mw is none -%}{%- set wd = '–' -%}
+              {%- elif mw == '' -%}{%- set wd = '<ha-icon icon="mdi:check-circle-outline"></ha-icon> ok' -%}
+              {%- elif mw == 'gemeldet' -%}{%- set wd = '<ha-icon icon="mdi:alert-outline"></ha-icon> **gemeldet**' -%}
+              {%- else -%}{%- set wd = '<ha-icon icon="mdi:alert-octagon-outline"></ha-icon> **abgeschaltet**' -%}
+              {%- endif -%}
+              {%- set heizt = bt | select('is_state', 'heat') | list | count -%}
+              {%- set aus = bt | select('is_state', 'off') | list | count -%}
+              {%- set thermo = ((heizt ~ ' × heizt') if heizt else '')
+                               ~ (', ' if heizt and aus else '')
+                               ~ ((aus ~ ' × aus') if aus else '') -%}
+              {%- set ns.zeilen = ns.zeilen + ['| **' ~ area_name(a) ~ '** | ' ~ temp ~ ' | ' ~ meldung
+                   ~ ' | ' ~ quelle ~ ' | ' ~ wd ~ ' | ' ~ (thermo or '–') ~ ' |'] -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- if ns.zeilen | count == 0 -%}
+          Keine Bereiche mit Better Thermostat gefunden. Bereiche zuweisen: siehe Anleitung.
+          {%- else -%}
+          | Raum | Temperatur | Letzte Meldung | Quelle | Watchdog | Thermostate |
+          |:--|:--|:--|:--|:--|:--|
+          {{ ns.zeilen | join('\n') }}
+          {%- endif -%}
+
+      # ----------------------------------------------------------------
+      # Zigbee: offline und Batterie
+      # ----------------------------------------------------------------
+      - type: markdown
+        title: Zigbee
+        content: |-
+          {%- set ausschluss = [] -%}
+          {%- set schwelle = 20 -%}
+          {%- set ns = namespace(off=[], bat=[], n=0) -%}
+          {%- for d in integration_entities('mqtt') | map('device_id') | reject('none') | unique -%}
+            {%- set name = device_attr(d, 'name_by_user') or device_attr(d, 'name') or d -%}
+            {%- if (device_attr(d, 'identifiers') | string) is search('zigbee2mqtt_0x')
+                  and (name | lower) not in ausschluss -%}
+              {%- set ns.n = ns.n + 1 -%}
+              {%- set ents = device_entities(d) -%}
+              {%- set werte = ents | map('states') | list -%}
+              {%- set akku = namespace(da=false) -%}
+              {%- for e in ents if state_attr(e, 'device_class') == 'battery' -%}
+                {%- set akku.da = true -%}
+                {%- if states(e) | is_number and states(e) | float < schwelle -%}
+                  {%- set ns.bat = ns.bat + ['| ' ~ name ~ ' | **' ~ (states(e) | int) ~ ' %** |'] -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {%- if werte | select('eq', 'unavailable') | list | count > 0
+                    and werte | reject('in', ['unavailable', 'unknown']) | list | count == 0 -%}
+                {%- set ns.off = ns.off + ['| ' ~ name ~ ' | ' ~ ('Netzstrom' if not akku.da else 'Batterie') ~ ' |'] -%}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          **Offline: {{ ns.off | count }}** von {{ ns.n }} Geräten
+
+          {% if ns.off | count > 0 -%}
+          | Gerät | Versorgung |
+          |:--|:--|
+          {{ ns.off | join('\n') }}
+          {%- else -%}
+          Alle Geräte erreichbar.
+          {%- endif %}
+
+
+          **Batterie schwach** (unter {{ schwelle }} %)
+
+          {% if ns.bat | count > 0 -%}
+          | Gerät | Stand |
+          |:--|:--|
+          {{ ns.bat | join('\n') }}
+          {%- else -%}
+          Keine.
+          {%- endif -%}
+
+      # ----------------------------------------------------------------
+      # Aktionen
+      # ----------------------------------------------------------------
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Watchdogs testen
+            icon: mdi:thermometer-alert
+            tap_action:
+              action: perform-action
+              perform_action: automation.trigger
+              target:
+                entity_id:
+                  - automation.watchdog_wohnzimmer
+              confirmation:
+                text: Testnachricht für alle Watchdogs senden?
+          - type: button
+            name: Zigbee testen
+            icon: mdi:zigbee
+            tap_action:
+              action: perform-action
+              perform_action: automation.trigger
+              target:
+                entity_id: automation.zigbee_verfugbarkeit
+              confirmation:
+                text: Testnachricht der Zigbee-Überwachung senden?
+          - type: button
+            name: Watchdogs zurücksetzen
+            icon: mdi:restore
+            tap_action:
+              action: perform-action
+              perform_action: script.watchdog_zuruecksetzen
+              confirmation:
+                text: >-
+                  Alle Watchdogs zurücksetzen? Abgeschaltete Thermostate gehen
+                  wieder auf Heizen. Ist ein Sensor noch ausgefallen, greift der
+                  Watchdog nach spätestens 15 Minuten erneut.
