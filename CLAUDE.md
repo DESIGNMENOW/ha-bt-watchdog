@@ -8,3 +8,4 @@
 - Im README dokumentieren: neue Eingabefelder, geänderte Einrichtung und notwendige Schritte beim Update bestehender Automationen.
 - Versandaktionen im Normalbetrieb mit `continue_on_error: true`, im Testmodus ohne.
 - Installation nicht über HACS (keine Blueprint-Kategorie). Wege: URL-Import bei vorübergehend öffentlichem Repo oder Datei von Hand kopieren.
+- Gesamtkontext (Setup, Entscheidungen, offene Punkte): `docs/Projektkontext.md`. Bei neuen Erkenntnissen oder erledigten Punkten dort mitpflegen.

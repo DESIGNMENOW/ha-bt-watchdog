@@ -1,0 +1,150 @@
+# Home Assistant – Projektkontext und Übergabe
+
+Stand: 01.12.2026. Diese Datei fasst alles zusammen, was bisher erarbeitet wurde, damit neue Chats im Projekt „Home Assistant“ ohne Vorgeschichte weiterarbeiten können.
+
+---
+
+## 1. Arbeitsweise
+
+- **Sprache:** Deutsch, auch in Code-Kommentaren, Blueprint-Texten, README und Commit-Nachrichten.
+- **Ablage:** Alles Wiederverwendbare kommt in ein Git-Repo. Antworten im Chat geben zusätzlich den Code, wenn er kurz ist.
+- **Repos sind privat** und dienen nur zur Ablage. Weitere Repos kommen voraussichtlich hinzu.
+- **Committen und Pushen** auf `main` ist für diese Ablage-Repos ausdrücklich gewünscht.
+- **Testen:** Claude kann Home Assistant nicht ausführen. YAML wird auf Syntax geprüft, Jinja-Logik möglichst mit Testdaten. Der Nutzer testet in seinem HA. Das immer offen dazusagen.
+- **Mindestversion:** Home Assistant **2024.10** (neue `triggers:`/`actions:`-Syntax, Blueprint-Abschnitte, `sequence`-Aktion, `last_reported`).
+
+---
+
+## 2. Setup des Nutzers
+
+| Bereich | Stand |
+|---|---|
+| Zentrale | Home Assistant |
+| Zigbee | zigbee2mqtt (Syntax 2.x) |
+| Heizung | Integration **Better Thermostat** (BT), 5 Zigbee-Heizkörperthermostate (TRVs) |
+| Sensoren | 5 verschiedene Zigbee-Temperatur-/Feuchtesensoren (Modelle noch nicht genannt) |
+| Räume | Teils **mehrere Heizkörper/TRVs pro Raum** |
+| Helfer | `input_boolean` für die **Heizperiode** („Heizmodus aktiv in der Winterzeit“). Genaue Entitäts-ID nicht bekannt. |
+
+### Empfohlene z2m-Konfiguration (configuration.yaml von z2m)
+
+```yaml
+availability:
+  enabled: true
+  active:
+    timeout: 10     # Minuten, Geräte mit Netzstrom
+  passive:
+    timeout: 120    # Minuten, Batteriegeräte; > normales Meldeintervall
+advanced:
+  last_seen: ISO_8601
+```
+
+Ob der Nutzer das schon umgesetzt hat, ist nicht bestätigt.
+
+---
+
+## 3. Ausgangsproblem
+
+Temperatursensoren verlieren gelegentlich die Zigbee-Verbindung. HA behält den letzten Wert (waagerechte Linie im Verlauf). BT hält den Raum für zu kalt, und das TRV bleibt dauerhaft auf Heizen.
+
+**Lösungsansatz in drei Ebenen:**
+1. Ausfall sichtbar machen: z2m-Availability einschalten, damit Sensoren `unavailable` werden.
+2. Absichern: Watchdog-Blueprint und optional ein Fallback-Template-Sensor.
+3. Ursache beheben: Zigbee-Mesh verbessern (siehe Abschnitt 7).
+
+---
+
+## 4. Repo `DESIGNMENOW/ha-bt-watchdog`
+
+- URL: https://github.com/DESIGNMENOW/ha-bt-watchdog (privat)
+- Branch: `main`, letzter Stand `c335155` („Testmodus: manuelles Ausführen …“)
+- README-Titel: „Home Assistant Watchdog for Better Thermostat“
+
+### Struktur
+
+```
+blueprints/automation/designmenow/heizung_sensor_watchdog.yaml   # Watchdog-Blueprint
+templates/temperatur_regelung.yaml                               # Vorlage Fallback-Template-Sensor
+README.md                                                        # vollständige Doku auf Deutsch
+```
+
+### Watchdog-Blueprint: Funktionsumfang
+
+- **Eine Automation pro Sensor** (nicht pro Raum). Mehrere BT-Entitäten pro Sensor wählbar.
+- **Heizperiode-Helfer** als übergeordnete Bedingung. Ist er aus, passiert nichts. Beim Ausschalten wird der Merker geleert, die Thermostate bleiben unverändert.
+- **Ausfall-Erkennung:** Sensor `unavailable` länger als die Offline-Verzögerung (Standard 5 min) *oder* `last_reported` älter als die maximale Meldepause (Standard 90 min).
+- **Wiederkehr:** gültiger Wert, jünger als „Wieder da“ (Standard 10 min).
+- **Regelmäßige Prüfung alle 15 Minuten** plus beim Einschalten der Heizperiode. Template-Trigger feuern nach einem HA-Neustart nicht, wenn die Bedingung schon wahr ist. Die Prüfung fängt das ab.
+- **Reaktion bei Ausfall:**
+  - *Heizung abschalten:* Nur die gerade heizenden BT-Entitäten gehen auf `off`. Ihre IDs werden im Merker gespeichert, und bei Wiederkehr gehen nur diese zurück auf `heat`.
+  - *Nur benachrichtigen:* Für den Einsatz mit dem Fallback-Sensor. Der Merker wird auf `gemeldet` gesetzt.
+- **Merker:** `input_text` pro Sensor, maximale Länge 255. Leer heißt, der Watchdog ist nicht aktiv.
+- **Benachrichtigung:** Ausfall und Wiederkehr getrennt schaltbar, Titel und Text frei mit Platzhaltern `{{ sensor_name }}`, `{{ sensor_zustand }}`, `{{ betroffene }}`, `{{ massnahme }}`.
+- **Ziele (kombinierbar):** Companion-App-Geräte (Geräteauswahl, daraus wird `notify.mobile_app_<slug(name)>`), Notify-Entitäten (`notify.send_message`) und Notify-Dienste/YAML-Gruppen als Textliste.
+- **Testmodus:** „Ausführen“ von Hand sendet eine Testnachricht an alle Ziele, ohne `continue_on_error`. Zusätzlich erscheint eine `persistent_notification` mit den ermittelten Diensten und dem Zustand. Im Normalbetrieb laufen Versandaktionen mit `continue_on_error: true`.
+- Zusätzliche freie Aktionen bei Ausfall und Wiederkehr (eingeklappter Abschnitt).
+- Eingaben sind in Abschnitte gegliedert: Grundeinstellungen, Zeiten und Reaktion, Benachrichtigung, Zusätzliche Aktionen.
+
+### Fallback-Template-Sensor (`templates/temperatur_regelung.yaml`)
+
+- Liefert den externen Sensorwert, solange er frisch ist (< 5400 s). Sonst liefert er den Mittelwert der `current_temperature` der **echten TRV-Entitäten aus z2m** (nicht der BT-Entitäten).
+- Attribut `quelle`: `extern` / `thermostat`.
+- Dieser Sensor wird in BT als externer Sensor eingetragen. Im Watchdog bleibt der echte Sensor ausgewählt, mit Reaktion „Nur benachrichtigen“.
+- Bewusst ohne den `variables:`-Schlüssel in Template-Entitäten. Die Werte stehen direkt im Template, weil der Schlüssel nicht in allen HA-Versionen sicher verfügbar ist.
+- Der Fallback misst zu hoch, weil der Sensor am Heizkörper sitzt. Das ist die sichere Fehlerrichtung.
+
+### Installation (wie im README)
+
+- **Nicht über HACS.** HACS hat keine Blueprint-Kategorie, und „Integration“ oder „Template“ passen nicht.
+- **Variante A:** Repo vorübergehend auf öffentlich stellen, in HA „Blueprint importieren“ mit
+  `https://github.com/DESIGNMENOW/ha-bt-watchdog/blob/main/blueprints/automation/designmenow/heizung_sensor_watchdog.yaml`,
+  danach wieder auf privat stellen. Updates laufen über „Blueprint erneut importieren“, ebenfalls mit dem Repo kurz auf öffentlich.
+- **Variante B:** Die Datei von Hand nach `/config/blueprints/automation/designmenow/` kopieren.
+- Nach dem letzten großen Update muss jede bestehende Automation einmal geöffnet werden: Heizperiode eintragen und die Benachrichtigung neu einrichten. Die alten Felder `benachrichtigen` und `notify_dienst` gibt es nicht mehr.
+
+---
+
+## 5. Offene Punkte
+
+1. **Push-Nachricht kommt nicht an.** Der Nutzer meldete, dass die Automation auslöst, aber keine Push-Nachricht ankommt. Vermutung: „ausgelöst“ war die 15-Minuten-Prüfung ohne Ausfall, oder der Dienstname `notify.mobile_app_*` passt nicht. Daraufhin wurde der Testmodus eingebaut. **Warten auf das Ergebnis des Testlaufs** (Text der HA-Benachrichtigung bzw. Trace).
+2. **Zweiter Blueprint „Zigbee-Verfügbarkeit“: Vorschlag liegt vor, noch keine Freigabe.**
+   - Empfohlen: MQTT-Trigger auf `zigbee2mqtt/+/availability`. Damit sind automatisch alle z2m-Geräte erfasst. Die Payload ist bei z2m 2.x JSON `{"state":"online"|"offline"}`, bei Legacy einfacher Text. Beides behandeln.
+   - Bausteine: Ausschlussliste, Flatterschutz, Router hervorheben, Tageszusammenfassung, Dashboard-Sensor „Zigbee-Geräte offline“, Batteriewarnung, dieselben Benachrichtigungsziele und Testmodus wie im Watchdog.
+   - Hinweis: Fernbedienungen und Taster melden sich selten. Sie gehören auf die Ausschlussliste oder bekommen in z2m einen eigenen Timeout pro Gerät.
+   - Offene Frage an den Nutzer: alles davon oder nur ein Teil? Eigenes Repo oder im selben Repo?
+3. **Weitere Ideen** (nicht beauftragt): maximale Heizdauer (Thermostat lange auf Heizen, Raumtemperatur steigt nicht), Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG.
+4. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
+
+---
+
+## 6. Technische Erkenntnisse
+
+- `last_reported` (ab HA 2024.3) ändert sich auch, wenn ein unveränderter Wert erneut gemeldet wird. Ein `state_changed`-Trigger feuert dabei aber nicht. Die Wiederkehr wird deshalb über Template-Trigger und die regelmäßige Prüfung erkannt.
+- Template-Trigger feuern nur beim Wechsel von falsch auf wahr, nicht beim Start, wenn die Bedingung schon wahr ist.
+- Im Blueprint gehen Variablen in Template-Triggern nur über `trigger_variables`, und die dürfen nur statische `!input`-Werte enthalten. Die `entity_id` in State-Triggern kann direkt `!input` nutzen.
+- Beim Ausführen von Hand ist `trigger.id` nicht definiert. Darauf basiert der Testmodus.
+- `continue_on_error` versteckt Versandfehler. Deshalb hat der Testmodus es nicht.
+- Der Name des Companion-App-Dienstes kann vom Gerätenamen abweichen, z. B. wenn das Gerät umbenannt wurde. Dann den Dienst von Hand eintragen.
+- BT kann den externen Sensor nicht während des Betriebs per Aktion umschalten. Deshalb wird der Fallback über einen Template-Sensor gelöst.
+- HA importiert Blueprints per URL ohne Anmeldung. Bei privaten Repos klappt das nicht, als Alternative gibt es ein „secret“ Gist.
+- Reconfigure in z2m erreicht schlafende Batteriegeräte nur, wenn man sie vorher per Tastendruck aufweckt. Bei verlorener Verbindung hilft nur neu anlernen.
+
+---
+
+## 7. Hardware-Empfehlungen (Stand Recherche 30.11.2026)
+
+**USB-Geräte mit Temperatur/Feuchte:**
+- IKEA VINDSTYRKA (E2112): Zigbee-Router (bestätigt), Temperatur, Feuchte, PM2.5, VOC. Ungenau (±2 °C), teils Auslaufmodell.
+- Tuya Smart Air Box / Air House Keeper (TS0601): manche Varianten sind Router. Die CO2-Werte sind oft geschätzt.
+- Tuya NDIR-CO2-Sensoren, EFEKTA AQ Box, Tuya 24-GHz-Präsenzsensoren mit Temperatur/Feuchte: Router-Funktion nicht verifiziert.
+- Grundsätzlich gilt: USB heißt nicht automatisch Router, das in z2m prüfen. Geräte mit Lüfter erwärmen sich selbst und brauchen eine Kalibrierung.
+- Der Aqara FP300 läuft nur mit Batterie.
+
+**Batteriesensoren** (Test von SmartHomeScene mit z2m 2.12):
+1. Sonoff SNZB-02P: Testsieger, Meldeintervall einstellbar, Kalibrierung in der Firmware, OTA, CR2477
+2. Moes ZSS-S01-TH: Platz 2
+3. Sonoff SNZB-02B: bester mit AAA-Batterien
+- Aqara WSDCGQ11LM: genau, aber festes Meldeintervall und bekannte Probleme mit manchen Routern. Der Aqara T1 (WSDCGQ12LM) ist stabiler.
+- Meiden: Third Reality T&H Sensor Lite (Meldelücken bis zu 6 Stunden).
+
+**Mesh-Tipps:** Zwischenstecker mit Netzstrom als Router, USB-Verlängerung für den Koordinator (weg von USB-3-Geräten), Zigbee-Kanal gegen WLAN prüfen (15/20/25), Batterien prüfen, LQI auf der z2m-Karte ansehen.
