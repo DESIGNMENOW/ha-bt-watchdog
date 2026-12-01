@@ -39,7 +39,7 @@ advanced:
   last_seen: ISO_8601
 ```
 
-`last_seen` ist laut Nutzer aktiviert (01.12.2026). `availability` ist aktiv: `active` 10 min, `passive` seit 01.12.2026 120 min (vorher 1500 min, z2m-Standard). Für Batterie-Temperatursensoren zu lang: z2m meldet sie erst nach 25 h als `unavailable`. Der Watchdog fängt das über die maximale Meldepause (90 min) trotzdem ab. Für den Blueprint „Zigbee-Verfügbarkeit“ empfohlen: `passive` auf 120 min senken, selten meldende Geräte (Fernbedienungen, Taster) per Ausschlussliste oder eigenem Timeout pro Gerät behandeln.
+`last_seen` ist laut Nutzer aktiviert (01.12.2026). `availability` ist aktiv: `active` 10 min, `passive` seit 01.12.2026 120 min (vorher 1500 min, z2m-Standard). Selten meldende Geräte (Fernbedienungen, Taster) per Ausschlussliste im Blueprint „Zigbee-Verfügbarkeit“ behandeln.
 
 ---
 
@@ -67,6 +67,9 @@ README.md                                                        # Übersicht al
 CHANGELOG.md
 blueprints/automation/designmenow/heizung_sensor_watchdog.yaml   # Watchdog-Blueprint
 templates/temperatur_regelung.yaml                               # Vorlage Fallback-Template-Sensor
+blueprints/automation/designmenow/zigbee_verfuegbarkeit.yaml     # Zigbee-Verfügbarkeit
+templates/zigbee_offline.yaml                                    # Vorlage Dashboard-Sensor
+docs/blueprints/zigbee_verfuegbarkeit.md
 docs/blueprints/heizung_sensor_watchdog.md                       # Doku Watchdog und Fallback-Sensor
 docs/Projektkontext.md
 ```
@@ -119,13 +122,12 @@ docs/Projektkontext.md
 
 ### Offen
 
-1. **Zweiter Blueprint „Zigbee-Verfügbarkeit“: Vorschlag liegt vor, noch keine Freigabe.**
+1. **Blueprint „Zigbee-Verfügbarkeit“: gebaut am 01.12.2026 (`zigbee-v1.0`), alle Bausteine, Test durch Nutzer steht aus.** Doku: `docs/blueprints/zigbee_verfuegbarkeit.md`. Tags `watchdog-v1.0` und `zigbee-v1.0` muss der Nutzer auf GitHub anlegen (Tag-Push aus der Claude-Umgebung scheitert).
    - Empfohlen: MQTT-Trigger auf `zigbee2mqtt/+/availability`. Damit sind automatisch alle z2m-Geräte erfasst. Die Payload ist bei z2m 2.x JSON `{"state":"online"|"offline"}`, bei Legacy einfacher Text. Beides behandeln.
    - Bausteine: Ausschlussliste, Flatterschutz, Router hervorheben, Tageszusammenfassung, Dashboard-Sensor „Zigbee-Geräte offline“, Batteriewarnung, dieselben Benachrichtigungsziele und Testmodus wie im Watchdog.
    - Ausschlussliste als Blueprint-Eingabe, jederzeit in der Automation änderbar: Geräteauswahl (`integration: mqtt`, mehrfach) plus Textliste mit z2m-Friendly-Names. Der Trigger liefert den z2m-Namen aus dem Topic, der vom HA-Gerätenamen abweichen kann, deshalb beides.
    - Hinweis: Fernbedienungen und Taster melden sich selten. Sie gehören auf die Ausschlussliste oder bekommen in z2m einen eigenen Timeout pro Gerät.
-   - Offene Frage an den Nutzer: alles davon oder nur ein Teil?
-   - Kommt ins gemeinsame Repo `ha-toolbox`.
+   - Umsetzung: Netzstrom-Geräte = Geräte ohne Batterie-Entität (Heuristik für Router). Offline in Zusammenfassung/Dashboard = alle Entitäten `unavailable`. Wiederkehr per `wait_for_trigger`, geht bei HA-Neustart verloren. Nach HA-Neustart werden offline Geräte erneut gemeldet (retained MQTT).
 2. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
 3. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
 4. z2m `passive`-Timeout am 01.12.2026 auf 120 min gesetzt, z2m-Neustart stand noch aus.
