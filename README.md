@@ -1,4 +1,4 @@
-# ha-toolbox
+# Home Assistant Toolbox
 
 Sammlung von Home-Assistant-Bausteinen: Blueprints, Vorlagen für Template-Sensoren und Snippets. Alle Texte auf Deutsch, Mindestversion Home Assistant **2024.10**.
 
