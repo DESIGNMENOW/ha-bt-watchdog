@@ -39,7 +39,7 @@ advanced:
   last_seen: ISO_8601
 ```
 
-`last_seen` ist laut Nutzer aktiviert (01.12.2026). `availability` ist aktiv: `active` 10 min, `passive` 1500 min (z2m-Standard, 25 h). Für Batterie-Temperatursensoren zu lang: z2m meldet sie erst nach 25 h als `unavailable`. Der Watchdog fängt das über die maximale Meldepause (90 min) trotzdem ab. Für den Blueprint „Zigbee-Verfügbarkeit“ empfohlen: `passive` auf 120 min senken, selten meldende Geräte (Fernbedienungen, Taster) per Ausschlussliste oder eigenem Timeout pro Gerät behandeln.
+`last_seen` ist laut Nutzer aktiviert (01.12.2026). `availability` ist aktiv: `active` 10 min, `passive` seit 01.12.2026 120 min (vorher 1500 min, z2m-Standard). Für Batterie-Temperatursensoren zu lang: z2m meldet sie erst nach 25 h als `unavailable`. Der Watchdog fängt das über die maximale Meldepause (90 min) trotzdem ab. Für den Blueprint „Zigbee-Verfügbarkeit“ empfohlen: `passive` auf 120 min senken, selten meldende Geräte (Fernbedienungen, Taster) per Ausschlussliste oder eigenem Timeout pro Gerät behandeln.
 
 ---
 
@@ -122,12 +122,13 @@ docs/Projektkontext.md
 1. **Zweiter Blueprint „Zigbee-Verfügbarkeit“: Vorschlag liegt vor, noch keine Freigabe.**
    - Empfohlen: MQTT-Trigger auf `zigbee2mqtt/+/availability`. Damit sind automatisch alle z2m-Geräte erfasst. Die Payload ist bei z2m 2.x JSON `{"state":"online"|"offline"}`, bei Legacy einfacher Text. Beides behandeln.
    - Bausteine: Ausschlussliste, Flatterschutz, Router hervorheben, Tageszusammenfassung, Dashboard-Sensor „Zigbee-Geräte offline“, Batteriewarnung, dieselben Benachrichtigungsziele und Testmodus wie im Watchdog.
+   - Ausschlussliste als Blueprint-Eingabe, jederzeit in der Automation änderbar: Geräteauswahl (`integration: mqtt`, mehrfach) plus Textliste mit z2m-Friendly-Names. Der Trigger liefert den z2m-Namen aus dem Topic, der vom HA-Gerätenamen abweichen kann, deshalb beides.
    - Hinweis: Fernbedienungen und Taster melden sich selten. Sie gehören auf die Ausschlussliste oder bekommen in z2m einen eigenen Timeout pro Gerät.
    - Offene Frage an den Nutzer: alles davon oder nur ein Teil?
    - Kommt ins gemeinsame Repo `ha-toolbox`.
 2. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
 3. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
-4. z2m `passive`-Timeout steht auf 1500 min. Empfehlung 120 min, Entscheidung des Nutzers offen.
+4. z2m `passive`-Timeout am 01.12.2026 auf 120 min gesetzt, z2m-Neustart stand noch aus.
 
 ### Bewertung der weiteren Ideen
 
