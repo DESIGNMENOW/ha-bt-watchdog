@@ -122,7 +122,7 @@ docs/Projektkontext.md
 
 ### Offen
 
-1. **Blueprint „Zigbee-Verfügbarkeit“: gebaut am 01.12.2026 (`zigbee-v1.0`), alle Bausteine, Test durch Nutzer steht aus.** Doku: `docs/blueprints/zigbee_verfuegbarkeit.md`. Tags `watchdog-v1.0` und `zigbee-v1.0` muss der Nutzer auf GitHub anlegen (Tag-Push aus der Claude-Umgebung scheitert).
+1. **Blueprint „Zigbee-Verfügbarkeit“: gebaut am 01.12.2026 (`zigbee-v1.0`), alle Bausteine. Testmodus und Tageszusammenfassung laufen beim Nutzer (01.12.2026). Weitere Anpassungen später.** Doku: `docs/blueprints/zigbee_verfuegbarkeit.md`. Tags legt der Nutzer auf GitHub an (Tag-Push aus der Claude-Umgebung scheitert).
    - Empfohlen: MQTT-Trigger auf `zigbee2mqtt/+/availability`. Damit sind automatisch alle z2m-Geräte erfasst. Die Payload ist bei z2m 2.x JSON `{"state":"online"|"offline"}`, bei Legacy einfacher Text. Beides behandeln.
    - Bausteine: Ausschlussliste, Flatterschutz, Router hervorheben, Tageszusammenfassung, Dashboard-Sensor „Zigbee-Geräte offline“, Batteriewarnung, dieselben Benachrichtigungsziele und Testmodus wie im Watchdog.
    - Ausschlussliste als Blueprint-Eingabe, jederzeit in der Automation änderbar: Geräteauswahl (`integration: mqtt`, mehrfach) plus Textliste mit z2m-Friendly-Names. Der Trigger liefert den z2m-Namen aus dem Topic, der vom HA-Gerätenamen abweichen kann, deshalb beides.
