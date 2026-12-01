@@ -7,6 +7,8 @@ Sammlung von Home-Assistant-Bausteinen: Blueprints, Vorlagen für Template-Senso
 | Baustein | Typ | Zweck | Version | Doku |
 |---|---|---|---|---|
 | Heizung – Sensor-Watchdog für Better Thermostat | Blueprint | Schaltet die Heizung ab oder benachrichtigt, wenn ein externer Zigbee-Temperatursensor ausfällt | `watchdog-v1.0` | [Doku](docs/blueprints/heizung_sensor_watchdog.md) |
+| Zigbee – Verfügbarkeit überwachen | Blueprint | Meldet, wenn z2m-Geräte offline gehen und wiederkommen, tägliche Zusammenfassung mit Batteriewarnung | `zigbee-v1.0` | [Doku](docs/blueprints/zigbee_verfuegbarkeit.md) |
+| Dashboard-Sensor „Zigbee-Geräte offline“ | Template-Vorlage | Zählt die z2m-Geräte, die gerade offline sind (gehört zur Zigbee-Überwachung) | `zigbee-v1.0` | [Doku](docs/blueprints/zigbee_verfuegbarkeit.md#dashboard-sensor-zigbee-geräte-offline-optional) |
 | Fallback-Temperatursensor | Template-Vorlage | Regelt bei Sensorausfall mit der Temperatur der Thermostate weiter (gehört zum Watchdog) | `watchdog-v1.0` | [Doku](docs/blueprints/heizung_sensor_watchdog.md#einrichtung-des-fallback-template-sensors-optional) |
 
 Änderungen stehen im [CHANGELOG](CHANGELOG.md). Versioniert wird pro Baustein mit Tags im Format `<baustein>-v<version>`, z. B. `watchdog-v1.0`.
@@ -67,12 +69,15 @@ Das Repo hieß früher `ha-bt-watchdog`. Bestehende Automationen sind von der Um
 blueprints/
 └── automation/
     └── designmenow/
-        └── heizung_sensor_watchdog.yaml   # Watchdog-Blueprint
+        ├── heizung_sensor_watchdog.yaml   # Watchdog-Blueprint
+        └── zigbee_verfuegbarkeit.yaml     # Zigbee-Verfügbarkeit
 templates/
-└── temperatur_regelung.yaml               # Vorlage Fallback-Template-Sensor
+├── temperatur_regelung.yaml               # Vorlage Fallback-Template-Sensor
+└── zigbee_offline.yaml                    # Vorlage Dashboard-Sensor Zigbee offline
 docs/
 ├── blueprints/
-│   └── heizung_sensor_watchdog.md         # Doku Watchdog und Fallback-Sensor
+│   ├── heizung_sensor_watchdog.md         # Doku Watchdog und Fallback-Sensor
+│   └── zigbee_verfuegbarkeit.md           # Doku Zigbee-Verfügbarkeit
 └── Projektkontext.md                      # Setup, Entscheidungen, offene Punkte
 CHANGELOG.md
 ```

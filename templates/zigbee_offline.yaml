@@ -1,0 +1,75 @@
+# Dashboard-Sensor "Zigbee-Geräte offline"
+#
+# Zählt die zigbee2mqtt-Geräte, deren Entitäten alle "unavailable" sind.
+# Attribute: geraete (Namen der Offline-Geräte) und batterie_schwach
+#
+# Einbinden: Block in die configuration.yaml unter "template:" einfügen
+# (oder in eine eingebundene templates.yaml). Anpassen:
+#   (1) ausschluss: Gerätenamen wie in HA angezeigt, Kleinschreibung,
+#       3x im Block (gleiche Liste)
+#   (2) schwelle: Batteriewarnung in Prozent (1x)
+#
+# Aktualisiert sich jede Minute und beim HA-Start. Voraussetzung: In
+# zigbee2mqtt ist availability eingeschaltet.
+
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
+    sensor:
+      - name: Zigbee-Geräte offline
+        unique_id: zigbee_geraete_offline
+        icon: mdi:zigbee
+        unit_of_measurement: Geräte
+        state_class: measurement
+        state: >
+          {% set ausschluss = [] %}
+          {% set ns = namespace(l=[]) %}
+          {% for d in integration_entities('mqtt') | map('device_id') | reject('none') | unique %}
+            {% set name = device_attr(d, 'name_by_user') or device_attr(d, 'name') or d %}
+            {% if (device_attr(d, 'identifiers') | string) is search('zigbee2mqtt_0x')
+                  and (name | lower) not in ausschluss %}
+              {% set werte = device_entities(d) | map('states') | list %}
+              {% if werte | select('eq', 'unavailable') | list | count > 0
+                    and werte | reject('in', ['unavailable', 'unknown']) | list | count == 0 %}
+                {% set ns.l = ns.l + [name] %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.l | count }}
+        attributes:
+          geraete: >
+            {% set ausschluss = [] %}
+            {% set ns = namespace(l=[]) %}
+            {% for d in integration_entities('mqtt') | map('device_id') | reject('none') | unique %}
+              {% set name = device_attr(d, 'name_by_user') or device_attr(d, 'name') or d %}
+              {% if (device_attr(d, 'identifiers') | string) is search('zigbee2mqtt_0x')
+                    and (name | lower) not in ausschluss %}
+                {% set werte = device_entities(d) | map('states') | list %}
+                {% if werte | select('eq', 'unavailable') | list | count > 0
+                      and werte | reject('in', ['unavailable', 'unknown']) | list | count == 0 %}
+                  {% set ns.l = ns.l + [name] %}
+                {% endif %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.l | sort }}
+          batterie_schwach: >
+            {% set ausschluss = [] %}
+            {% set schwelle = 20 %}
+            {% set ns = namespace(l=[]) %}
+            {% for d in integration_entities('mqtt') | map('device_id') | reject('none') | unique %}
+              {% set name = device_attr(d, 'name_by_user') or device_attr(d, 'name') or d %}
+              {% if (device_attr(d, 'identifiers') | string) is search('zigbee2mqtt_0x')
+                    and (name | lower) not in ausschluss %}
+                {% for e in device_entities(d) %}
+                  {% if state_attr(e, 'device_class') == 'battery'
+                        and states(e) | is_number
+                        and states(e) | float < schwelle %}
+                    {% set ns.l = ns.l + [name ~ ' (' ~ (states(e) | int) ~ ' %)'] %}
+                  {% endif %}
+                {% endfor %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.l | unique | sort }}

@@ -1,0 +1,102 @@
+# Zigbee – Verfügbarkeit überwachen (zigbee2mqtt)
+
+Blueprint, der meldet, wenn ein zigbee2mqtt-Gerät offline geht und wieder online kommt. Dazu eine tägliche Zusammenfassung mit Batteriewarnung und ein optionaler Dashboard-Sensor.
+
+- Blueprint: [`blueprints/automation/designmenow/zigbee_verfuegbarkeit.yaml`](../../blueprints/automation/designmenow/zigbee_verfuegbarkeit.yaml)
+- Vorlage Dashboard-Sensor: [`templates/zigbee_offline.yaml`](../../templates/zigbee_offline.yaml)
+- Installation: siehe [README](../../README.md#installation-von-blueprints)
+
+## Funktionsweise
+
+| Fall | Erkennung | Reaktion |
+|---|---|---|
+| Gerät offline | z2m sendet `offline` auf `<basis>/<gerät>/availability` | Wartet den *Flatterschutz* ab (Standard 5 min). Ist das Gerät dann noch offline, kommt eine Nachricht. |
+| Gerät wieder online | `online` auf demselben Topic | Nachricht mit der Dauer, nur wenn der Ausfall gemeldet wurde |
+| Tägliche Zusammenfassung | Zur eingestellten Uhrzeit | Liste der Geräte, die gerade offline sind, und der Geräte mit schwacher Batterie |
+
+- **Alle z2m-Geräte** sind automatisch erfasst, auch neu angelernte. Es gibt keine Geräteliste zu pflegen, nur die Ausschlussliste.
+- **Payload:** z2m 2.x sendet JSON (`{"state":"offline"}`), ältere Versionen einfachen Text. Beides wird erkannt.
+- **Netzstrom-Geräte hervorheben:** Ein Gerät ohne Batterie-Entität gilt als Netzstrom-Gerät und ist meist ein Router. Fällt es aus, verlieren oft auch Geräte dahinter die Verbindung. Die Meldung bekommt dann einen Hinweis, in der Zusammenfassung steht „(Netzstrom)“ hinter dem Namen.
+- **Batteriewarnung:** Alle Batterie-Entitäten der z2m-Geräte unter der Schwelle (Standard 20 %) stehen in der Zusammenfassung.
+
+## Voraussetzungen
+
+- Home Assistant **2024.10** oder neuer, MQTT-Integration
+- zigbee2mqtt mit eingeschalteter **availability** (siehe [README](../../README.md#voraussetzungen)). Empfohlen: `active` 10 min, `passive` 120 min.
+
+## Installation
+
+Wie im [README](../../README.md#installation-von-blueprints) beschrieben. Import-URL:
+
+```
+https://github.com/DESIGNMENOW/ha-toolbox/blob/main/blueprints/automation/designmenow/zigbee_verfuegbarkeit.yaml
+```
+
+## Einrichtung
+
+Eine Automation für das ganze Zigbee-Netz anlegen: Einstellungen → Automationen → Blueprints → *Zigbee – Verfügbarkeit überwachen (zigbee2mqtt)*.
+
+**Grundeinstellungen**
+- **z2m-Basis-Topic:** `base_topic` aus der z2m-Konfiguration, meist `zigbee2mqtt`
+- **Ausschluss: Geräte:** Geräte direkt aus HA auswählen. Gedacht für Fernbedienungen, Taster und andere Geräte, die sich selten melden.
+- **Ausschluss: z2m-Namen:** Friendly Names aus z2m, ein Name pro Zeile. Nötig, wenn ein Gerät in HA anders heißt als in z2m, denn die Meldung kommt mit dem z2m-Namen an. Groß-/Kleinschreibung ist egal.
+
+Die Ausschlussliste lässt sich jederzeit in der Automation ändern.
+
+**Verhalten**
+- **Flatterschutz:** So lange muss ein Gerät offline bleiben, bevor eine Nachricht kommt. 0 meldet sofort.
+- **Geräte mit Netzstrom hervorheben:** Hinweis in der Meldung und „(Netzstrom)“ in der Zusammenfassung
+
+**Tägliche Zusammenfassung und Batterie**
+- **Tägliche Zusammenfassung senden**, **Uhrzeit**
+- **Nur senden, wenn etwas auffällig ist:** Aus heißt, die Nachricht kommt jeden Tag.
+- **Batteriewarnung unter:** Schwelle in Prozent, 0 schaltet die Warnung aus.
+
+**Benachrichtigung**
+- **Bei offline senden** / **Bei Wiederkehr senden**, jeweils mit Titel und Text. Wiederkehr wird nur gemeldet, wenn auch der Ausfall gemeldet wurde.
+- **Titel** und **Text der Zusammenfassung**
+- Platzhalter:
+
+  | Platzhalter | Inhalt | Wo |
+  |---|---|---|
+  | `{{ geraet }}` | z2m-Name des Geräts | offline, online |
+  | `{{ router_hinweis }}` | Hinweis bei Netzstrom-Geräten, sonst leer | offline |
+  | `{{ dauer }}` | Minuten offline | online |
+  | `{{ anzahl_offline }}` | Anzahl der Geräte, die gerade offline sind | Zusammenfassung |
+  | `{{ offline_liste }}` | Namen dieser Geräte oder „keine“ | Zusammenfassung |
+  | `{{ batterie_liste }}` | Geräte mit schwacher Batterie und Stand | Zusammenfassung |
+
+- **Ziele:** wie beim Heizungs-Watchdog Geräte (Companion App), Notify-Entitäten und Notify-Dienste / YAML-Gruppen, kombinierbar.
+
+**Zusätzliche Aktionen** (eingeklappt)
+- Eigene Aktionen bei offline und bei Wiederkehr. Die Variablen `geraet` und `router_hinweis` stehen darin zur Verfügung.
+
+## Benachrichtigung testen
+
+Automation öffnen, im Drei-Punkte-Menü **Ausführen**. Es kommt eine Testnachricht an alle Ziele. Zusätzlich legt HA eine Benachrichtigung an (Glocke) mit den ermittelten Notify-Diensten, der Zahl der erkannten z2m-Geräte, den Geräten, die gerade offline sind, und der Ausschlussliste. Fehler beim Versand stehen im Trace.
+
+## Dashboard-Sensor „Zigbee-Geräte offline“ (optional)
+
+1. Block aus `templates/zigbee_offline.yaml` in die `configuration.yaml` unter `template:` kopieren.
+2. Anpassen: `ausschluss` (3×, gleiche Liste, Gerätenamen wie in HA angezeigt, kleingeschrieben) und `schwelle` für die Batteriewarnung.
+3. **Entwicklerwerkzeuge → YAML → Konfiguration prüfen**, dann **Template-Entitäten** neu laden.
+
+Der Sensor `sensor.zigbee_gerate_offline` zählt die Geräte, die gerade offline sind. Die Attribute `geraete` und `batterie_schwach` enthalten die Namen. Er aktualisiert sich jede Minute. Beispiel für eine Karte:
+
+```yaml
+type: markdown
+content: >
+  **Offline:** {{ state_attr('sensor.zigbee_gerate_offline', 'geraete') | join(', ') or 'keine' }}
+
+  **Batterie schwach:** {{ state_attr('sensor.zigbee_gerate_offline', 'batterie_schwach') | join(', ') or 'keine' }}
+```
+
+Die Entitäts-ID kann abweichen, sie steht nach dem Anlegen unter Einstellungen → Entitäten.
+
+## Hinweise
+
+- **Offline** heißt in der Zusammenfassung und im Dashboard-Sensor: Alle Entitäten des Geräts sind `unavailable`. Das passt zur z2m-availability.
+- **Nach einem HA-Neustart** liefert MQTT den letzten Stand aller Geräte erneut. Geräte, die zu diesem Zeitpunkt offline sind, werden deshalb noch einmal gemeldet.
+- **Wiederkehr-Meldung:** Das Warten auf `online` geht bei einem HA-Neustart oder beim Neuladen der Automationen verloren. Dann kommt keine Wiederkehr-Meldung für dieses Gerät.
+- **z2m-Namen mit Schrägstrich** (z. B. `kueche/sensor`) werden nicht erfasst, weil das Topic-Muster nur eine Ebene abdeckt.
+- **Fernbedienungen und Taster** melden sich oft seltener als der `passive`-Timeout. Sie gehören auf die Ausschlussliste, sonst gelten sie regelmäßig als offline.

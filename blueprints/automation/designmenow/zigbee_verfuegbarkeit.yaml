@@ -1,0 +1,529 @@
+blueprint:
+  name: Zigbee – Verfügbarkeit überwachen (zigbee2mqtt)
+  description: >
+    Meldet, wenn ein zigbee2mqtt-Gerät offline geht und wieder online
+    kommt. Erfasst automatisch alle z2m-Geräte über das MQTT-Topic
+    <basis>/+/availability (z2m 2.x JSON und Legacy-Text). Mit
+    Ausschlussliste, Flatterschutz, Hervorhebung von Geräten mit Netzstrom
+    (meist Router), täglicher Zusammenfassung und Batteriewarnung.
+    "Ausführen" von Hand sendet eine Testnachricht.
+
+
+    Voraussetzung: In zigbee2mqtt ist availability eingeschaltet.
+
+
+    Version: zigbee-v1.0
+  domain: automation
+  source_url: https://github.com/DESIGNMENOW/ha-toolbox/blob/main/blueprints/automation/designmenow/zigbee_verfuegbarkeit.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    # ------------------------------------------------------------------
+    grundeinstellungen:
+      name: Grundeinstellungen
+      icon: mdi:zigbee
+      input:
+        basis_topic:
+          name: z2m-Basis-Topic
+          description: >
+            base_topic aus der z2m-Konfiguration. Standard: zigbee2mqtt.
+          default: zigbee2mqtt
+          selector:
+            text: {}
+        ausschluss_geraete:
+          name: "Ausschluss: Geräte"
+          description: >
+            Geräte, die nicht gemeldet werden, z. B. Fernbedienungen und
+            Taster, die sich selten melden.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: mqtt
+        ausschluss_namen:
+          name: "Ausschluss: z2m-Namen"
+          description: >
+            Friendly Names aus zigbee2mqtt, ein Name pro Zeile. Für Geräte,
+            die in HA anders heißen als in z2m. Groß-/Kleinschreibung egal.
+          default: []
+          selector:
+            text:
+              multiple: true
+
+    # ------------------------------------------------------------------
+    verhalten:
+      name: Verhalten
+      icon: mdi:tune-variant
+      input:
+        flatter_minuten:
+          name: Flatterschutz
+          description: >
+            Erst melden, wenn das Gerät so lange offline bleibt. Kommt es
+            vorher zurück, passiert nichts.
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 120
+              unit_of_measurement: min
+        router_hervorheben:
+          name: Geräte mit Netzstrom hervorheben
+          description: >
+            Geräte ohne Batterie-Entität gelten als Netzstrom-Geräte und sind
+            meist Router. Fallen sie aus, verlieren oft weitere Geräte die
+            Verbindung. Die Meldung bekommt dann einen Hinweis.
+          default: true
+          selector:
+            boolean: {}
+
+    # ------------------------------------------------------------------
+    zusammenfassung:
+      name: Tägliche Zusammenfassung und Batterie
+      icon: mdi:calendar-check-outline
+      input:
+        zusammenfassung_an:
+          name: Tägliche Zusammenfassung senden
+          default: true
+          selector:
+            boolean: {}
+        zusammenfassung_uhrzeit:
+          name: Uhrzeit
+          default: "08:00:00"
+          selector:
+            time: {}
+        nur_bei_befund:
+          name: Nur senden, wenn etwas auffällig ist
+          description: >
+            Aus: Die Zusammenfassung kommt jeden Tag, auch wenn alles in
+            Ordnung ist.
+          default: true
+          selector:
+            boolean: {}
+        batterie_schwelle:
+          name: Batteriewarnung unter
+          description: >
+            Batteriestand, unter dem ein Gerät in der Zusammenfassung
+            aufgeführt wird. 0 schaltet die Batteriewarnung aus.
+          default: 20
+          selector:
+            number:
+              min: 0
+              max: 100
+              unit_of_measurement: "%"
+
+    # ------------------------------------------------------------------
+    benachrichtigung:
+      name: Benachrichtigung
+      icon: mdi:bell-outline
+      description: >
+        Platzhalter bei offline/online: {{ geraet }} (z2m-Name),
+        {{ router_hinweis }} (Satz für Netzstrom-Geräte, sonst leer),
+        {{ dauer }} (Minuten offline, nur bei online).
+        Platzhalter in der Zusammenfassung: {{ anzahl_offline }},
+        {{ offline_liste }}, {{ batterie_liste }}.
+      input:
+        senden_offline:
+          name: Bei offline senden
+          default: true
+          selector:
+            boolean: {}
+        titel_offline:
+          name: Titel bei offline
+          default: "Zigbee: Gerät offline"
+          selector:
+            text: {}
+        text_offline:
+          name: Text bei offline
+          default: "{{ geraet }} ist offline. {{ router_hinweis }}"
+          selector:
+            text:
+              multiline: true
+        senden_online:
+          name: Bei Wiederkehr senden
+          description: >
+            Nur für Geräte, deren Ausfall gemeldet wurde.
+          default: true
+          selector:
+            boolean: {}
+        titel_online:
+          name: Titel bei Wiederkehr
+          default: "Zigbee: Gerät wieder online"
+          selector:
+            text: {}
+        text_online:
+          name: Text bei Wiederkehr
+          default: "{{ geraet }} ist nach {{ dauer }} min wieder online."
+          selector:
+            text:
+              multiline: true
+        titel_zusammenfassung:
+          name: Titel der Zusammenfassung
+          default: "Zigbee: Tagesbericht"
+          selector:
+            text: {}
+        text_zusammenfassung:
+          name: Text der Zusammenfassung
+          default: >-
+            Offline ({{ anzahl_offline }}): {{ offline_liste }}
+
+            Batterie schwach: {{ batterie_liste }}
+          selector:
+            text:
+              multiline: true
+        ziel_geraete:
+          name: "Ziel: Geräte (Companion App)"
+          description: >
+            Ein oder mehrere Handys/Tablets mit der Home Assistant App.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                - integration: mobile_app
+        ziel_entitaeten:
+          name: "Ziel: Notify-Entitäten"
+          description: >
+            Benachrichtigungs-Entitäten (notify.*), z. B. Notify-Gruppen,
+            die als Gruppen-Helfer angelegt wurden, oder Integrationen wie
+            Telegram, die Notify-Entitäten bereitstellen.
+          default: []
+          selector:
+            entity:
+              domain: notify
+              multiple: true
+        ziel_dienste:
+          name: "Ziel: Notify-Dienste / YAML-Gruppen"
+          description: >
+            Für Notify-Gruppen aus der configuration.yaml und andere
+            Notify-Dienste, die HA nicht zur Auswahl anbietet. Ein Dienst
+            pro Zeile, z. B. notify.alle_handys.
+          default: []
+          selector:
+            text:
+              multiple: true
+
+    # ------------------------------------------------------------------
+    zusatzaktionen:
+      name: Zusätzliche Aktionen
+      icon: mdi:play-box-multiple-outline
+      collapsed: true
+      input:
+        aktion_offline:
+          name: Zusätzliche Aktion bei offline
+          default: []
+          selector:
+            action: {}
+        aktion_online:
+          name: Zusätzliche Aktion bei Wiederkehr
+          default: []
+          selector:
+            action: {}
+
+mode: parallel
+max: 100
+max_exceeded: silent
+
+trigger_variables:
+  basis: !input basis_topic
+
+variables:
+  basis_topic: !input basis_topic
+  flatter_minuten: !input flatter_minuten
+  router_hervorheben: !input router_hervorheben
+  zusammenfassung_an: !input zusammenfassung_an
+  nur_bei_befund: !input nur_bei_befund
+  batterie_schwelle: !input batterie_schwelle
+  senden_offline: !input senden_offline
+  senden_online: !input senden_online
+
+  # Benachrichtigungsziele zusammenstellen (wie im Heizungs-Watchdog)
+  ziel_geraete_input: !input ziel_geraete
+  ziel_entitaeten_input: !input ziel_entitaeten
+  ziel_dienste_input: !input ziel_dienste
+  notify_entitaeten: >
+    {{ [ziel_entitaeten_input] if ziel_entitaeten_input is string
+       else ziel_entitaeten_input }}
+  notify_dienste: >
+    {% set geraete = [ziel_geraete_input] if ziel_geraete_input is string
+                     else ziel_geraete_input %}
+    {% set dienste = [ziel_dienste_input] if ziel_dienste_input is string
+                     else ziel_dienste_input %}
+    {% set ns = namespace(l=[]) %}
+    {% for g in geraete %}
+      {% set name = device_attr(g, 'name') %}
+      {% if name %}
+        {% set ns.l = ns.l + ['notify.mobile_app_' ~ (name | slugify)] %}
+      {% endif %}
+    {% endfor %}
+    {% for d in dienste | map('trim') | reject('eq', '') %}
+      {% set ns.l = ns.l + [d if d.startswith('notify.') else 'notify.' ~ d] %}
+    {% endfor %}
+    {{ ns.l | unique | list }}
+
+  # Ausschlussliste: z2m-Namen in Kleinschreibung. Von ausgewählten Geräten
+  # zählen der Name aus z2m und ein in HA vergebener Name.
+  ausschluss_geraete_input: !input ausschluss_geraete
+  ausschluss_namen_input: !input ausschluss_namen
+  ausschluss: >
+    {% set geraete = [ausschluss_geraete_input] if ausschluss_geraete_input is string
+                     else ausschluss_geraete_input %}
+    {% set namen = [ausschluss_namen_input] if ausschluss_namen_input is string
+                   else ausschluss_namen_input %}
+    {% set ns = namespace(l=[]) %}
+    {% for g in geraete %}
+      {% for n in [device_attr(g, 'name'), device_attr(g, 'name_by_user')] %}
+        {% if n %}{% set ns.l = ns.l + [n | lower] %}{% endif %}
+      {% endfor %}
+    {% endfor %}
+    {% for n in namen | map('trim') | reject('eq', '') %}
+      {% set ns.l = ns.l + [n | lower] %}
+    {% endfor %}
+    {{ ns.l | unique | list }}
+
+  # Alle z2m-Geräte in HA (Kennung zigbee2mqtt_0x…, ohne die Bridge)
+  z2m_geraete: >
+    {{ integration_entities('mqtt') | map('device_id') | reject('none')
+       | unique | list }}
+  z2m_info: >
+    {% set ns = namespace(l=[]) %}
+    {% for d in z2m_geraete %}
+      {% if (device_attr(d, 'identifiers') | string) is search('zigbee2mqtt_0x') %}
+        {% set ents = device_entities(d) %}
+        {% set na = namespace(akku=[]) %}
+        {% for e in ents %}
+          {% if state_attr(e, 'device_class') == 'battery' %}
+            {% set na.akku = na.akku + [e] %}
+          {% endif %}
+        {% endfor %}
+        {% set akku = na.akku %}
+        {% set werte = ents | map('states') | list %}
+        {% set offline = werte | select('eq', 'unavailable') | list | count > 0
+             and werte | reject('in', ['unavailable', 'unknown']) | list | count == 0 %}
+        {% set stand = akku | map('states') | select('is_number')
+                            | map('float') | list %}
+        {% set ns.l = ns.l + [{
+             'name': device_attr(d, 'name') or '',
+             'anzeige': device_attr(d, 'name_by_user') or device_attr(d, 'name') or d,
+             'netzstrom': akku | count == 0,
+             'offline': offline,
+             'batterie': stand | min if stand | count > 0 else none
+           }] %}
+      {% endif %}
+    {% endfor %}
+    {{ ns.l }}
+
+triggers:
+  # Gerät meldet offline (z2m 2.x: JSON {"state":"offline"}, Legacy: Text)
+  - trigger: mqtt
+    topic: "{{ basis }}/+/availability"
+    value_template: >-
+      {{ value_json.state if value is match('\\s*\\{') else value | trim }}
+    payload: "offline"
+    id: offline
+
+  # Tägliche Zusammenfassung
+  - trigger: time
+    at: !input zusammenfassung_uhrzeit
+    id: zusammenfassung
+
+actions:
+  - choose:
+      # ---------- Test: Automation von Hand über "Ausführen" gestartet ----------
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger is not defined or trigger.id is not defined }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              title: "Zigbee-Verfügbarkeit: Test"
+              message: >
+                Ermittelte Notify-Dienste:
+                {{ notify_dienste | join(', ') if notify_dienste | count > 0 else 'keine' }}
+
+                Notify-Entitäten:
+                {{ notify_entitaeten | join(', ') if notify_entitaeten | count > 0 else 'keine' }}
+
+                z2m-Geräte in HA: {{ z2m_info | count }}
+                (davon Netzstrom: {{ z2m_info | selectattr('netzstrom') | list | count }})
+
+                Gerade offline:
+                {{ z2m_info | selectattr('offline') | map(attribute='anzeige')
+                   | join(', ') or 'keine' }}
+
+                Ausschlussliste: {{ ausschluss | join(', ') or 'leer' }}
+
+                Topic: {{ basis_topic }}/+/availability
+          - repeat:
+              for_each: "{{ notify_dienste }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  data:
+                    title: "Zigbee-Test"
+                    message: "Testnachricht der Zigbee-Überwachung ({{ z2m_info | count }} Geräte)."
+          - if:
+              - condition: template
+                value_template: "{{ notify_entitaeten | count > 0 }}"
+            then:
+              - action: notify.send_message
+                target:
+                  entity_id: "{{ notify_entitaeten }}"
+                data:
+                  title: "Zigbee-Test"
+                  message: "Testnachricht der Zigbee-Überwachung ({{ z2m_info | count }} Geräte)."
+
+      # ---------- Gerät offline ----------
+      - conditions:
+          - condition: trigger
+            id: offline
+          - condition: template
+            value_template: >
+              {{ (trigger.topic.split('/')[-2] | lower) not in ausschluss }}
+        sequence:
+          - variables:
+              geraet: "{{ trigger.topic.split('/')[-2] }}"
+              offline_seit: "{{ now().isoformat() }}"
+
+          # Flatterschutz: kommt das Gerät rechtzeitig zurück, Ende
+          - if:
+              - condition: template
+                value_template: "{{ flatter_minuten | int(0) > 0 }}"
+            then:
+              - wait_for_trigger:
+                  - trigger: mqtt
+                    topic: "{{ basis_topic }}/{{ geraet }}/availability"
+                    value_template: >-
+                      {{ value_json.state if value is match('\\s*\\{') else value | trim }}
+                    payload: "online"
+                timeout:
+                  minutes: "{{ flatter_minuten | int(0) }}"
+                continue_on_timeout: true
+              - condition: template
+                value_template: "{{ wait.trigger is none }}"
+
+          - variables:
+              info: >
+                {{ z2m_info | selectattr('name', 'eq', geraet) | first
+                   | default({'netzstrom': false}) }}
+              router_hinweis: >
+                {{ 'Gerät mit Netzstrom, vermutlich Router: Geräte dahinter können ebenfalls betroffen sein.'
+                   if router_hervorheben and info.netzstrom else '' }}
+              dauer: 0
+          - if:
+              - condition: template
+                value_template: "{{ senden_offline }}"
+            then:
+              - repeat:
+                  for_each: "{{ notify_dienste }}"
+                  sequence:
+                    - action: "{{ repeat.item }}"
+                      continue_on_error: true
+                      data:
+                        title: !input titel_offline
+                        message: !input text_offline
+              - if:
+                  - condition: template
+                    value_template: "{{ notify_entitaeten | count > 0 }}"
+                then:
+                  - action: notify.send_message
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ notify_entitaeten }}"
+                    data:
+                      title: !input titel_offline
+                      message: !input text_offline
+          - sequence: !input aktion_offline
+
+          # Auf Wiederkehr warten (geht bei HA-Neustart oder Neuladen der
+          # Automationen verloren)
+          - wait_for_trigger:
+              - trigger: mqtt
+                topic: "{{ basis_topic }}/{{ geraet }}/availability"
+                value_template: >-
+                  {{ value_json.state if value is match('\\s*\\{') else value | trim }}
+                payload: "online"
+          - variables:
+              dauer: >
+                {{ ((now() - as_datetime(offline_seit)).total_seconds() / 60)
+                   | round(0) | int }}
+          - if:
+              - condition: template
+                value_template: "{{ senden_online and senden_offline }}"
+            then:
+              - repeat:
+                  for_each: "{{ notify_dienste }}"
+                  sequence:
+                    - action: "{{ repeat.item }}"
+                      continue_on_error: true
+                      data:
+                        title: !input titel_online
+                        message: !input text_online
+              - if:
+                  - condition: template
+                    value_template: "{{ notify_entitaeten | count > 0 }}"
+                then:
+                  - action: notify.send_message
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ notify_entitaeten }}"
+                    data:
+                      title: !input titel_online
+                      message: !input text_online
+          - sequence: !input aktion_online
+
+      # ---------- Tägliche Zusammenfassung ----------
+      - conditions:
+          - condition: trigger
+            id: zusammenfassung
+          - condition: template
+            value_template: "{{ zusammenfassung_an }}"
+        sequence:
+          - variables:
+              offline_geraete: >
+                {% set ns = namespace(l=[]) %}
+                {% for g in z2m_info if g.offline
+                     and (g.name | lower) not in ausschluss
+                     and (g.anzeige | lower) not in ausschluss %}
+                  {% set ns.l = ns.l + [g.anzeige ~ (' (Netzstrom)'
+                       if router_hervorheben and g.netzstrom else '')] %}
+                {% endfor %}
+                {{ ns.l | sort }}
+              batterie_geraete: >
+                {% set ns = namespace(l=[]) %}
+                {% if batterie_schwelle | float(0) > 0 %}
+                  {% for g in z2m_info if g.batterie is not none
+                       and g.batterie < batterie_schwelle | float(0)
+                       and (g.name | lower) not in ausschluss
+                       and (g.anzeige | lower) not in ausschluss %}
+                    {% set ns.l = ns.l + [g.anzeige ~ ' (' ~ (g.batterie | int) ~ ' %)'] %}
+                  {% endfor %}
+                {% endif %}
+                {{ ns.l | sort }}
+              anzahl_offline: "{{ offline_geraete | count }}"
+              offline_liste: "{{ offline_geraete | join(', ') or 'keine' }}"
+              batterie_liste: >
+                {{ batterie_geraete | join(', ') or
+                   ('keine' if batterie_schwelle | float(0) > 0 else 'Warnung aus') }}
+          - condition: template
+            value_template: >
+              {{ not nur_bei_befund
+                 or offline_geraete | count > 0 or batterie_geraete | count > 0 }}
+          - repeat:
+              for_each: "{{ notify_dienste }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: !input titel_zusammenfassung
+                    message: !input text_zusammenfassung
+          - if:
+              - condition: template
+                value_template: "{{ notify_entitaeten | count > 0 }}"
+            then:
+              - action: notify.send_message
+                continue_on_error: true
+                target:
+                  entity_id: "{{ notify_entitaeten }}"
+                data:
+                  title: !input titel_zusammenfassung
+                  message: !input text_zusammenfassung

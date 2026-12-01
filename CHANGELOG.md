@@ -2,6 +2,20 @@
 
 Versioniert wird pro Baustein. Tags: `<baustein>-v<version>`.
 
+## Zigbee-Verfügbarkeit (`zigbee_verfuegbarkeit.yaml`, `zigbee_offline.yaml`)
+
+### zigbee-v1.0 – 01.12.2026
+
+Erste Version. In HA noch nicht getestet.
+
+- MQTT-Trigger auf `<basis>/+/availability`, z2m 2.x JSON und Legacy-Text
+- Ausschlussliste per Geräteauswahl und z2m-Namen
+- Flatterschutz, Wiederkehr-Meldung mit Dauer
+- Netzstrom-Geräte (meist Router) hervorheben
+- Tägliche Zusammenfassung mit Batteriewarnung
+- Testmodus beim Ausführen von Hand
+- Vorlage Dashboard-Sensor „Zigbee-Geräte offline“
+
 ## Watchdog (`heizung_sensor_watchdog.yaml`)
 
 ### watchdog-v1.0 – 01.12.2026
