@@ -39,7 +39,7 @@ advanced:
   last_seen: ISO_8601
 ```
 
-`last_seen` ist laut Nutzer aktiviert (01.12.2026). `availability` ist aktiv, Nutzer nennt Timeout 10 min (vermutlich `active`). Wert für `passive` (Batteriegeräte, empfohlen 120 min) nicht bestätigt.
+`last_seen` ist laut Nutzer aktiviert (01.12.2026). `availability` ist aktiv: `active` 10 min, `passive` 1500 min (z2m-Standard, 25 h). Für Batterie-Temperatursensoren zu lang: z2m meldet sie erst nach 25 h als `unavailable`. Der Watchdog fängt das über die maximale Meldepause (90 min) trotzdem ab. Für den Blueprint „Zigbee-Verfügbarkeit“ empfohlen: `passive` auf 120 min senken, selten meldende Geräte (Fernbedienungen, Taster) per Ausschlussliste oder eigenem Timeout pro Gerät behandeln.
 
 ---
 
@@ -127,7 +127,7 @@ docs/Projektkontext.md
    - Kommt ins gemeinsame Repo `ha-toolbox`.
 2. **Weitere Ideen** (nicht beauftragt, Nutzer: „später“): maximale Heizdauer, Plausibilitätsprüfung der Sensorwerte, Dashboard-Übersichtskarte, Versionierung mit Tags und CHANGELOG. Bewertung siehe unten.
 3. Die **Sensormodelle** des Nutzers sind noch unbekannt. Damit ließe sich einschätzen, ob die Ausfälle am Sensor oder am Mesh liegen.
-4. z2m-`availability` aktiv (10 min). Offen: Ist `passive` für Batteriegeräte separat höher gesetzt? Bei 10 min für alle würden Batteriesensoren fälschlich `unavailable`.
+4. z2m `passive`-Timeout steht auf 1500 min. Empfehlung 120 min, Entscheidung des Nutzers offen.
 
 ### Bewertung der weiteren Ideen
 
