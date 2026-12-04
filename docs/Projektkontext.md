@@ -142,6 +142,8 @@ docs/Projektkontext.md
 | Dashboard-Übersichtskarte | Zustand aller Sensoren, Merker und Quellen auf einen Blick. | Gering. | Erledigt mit `dashboard-v1.0`. |
 | Tags und CHANGELOG | Nachvollziehbar, was sich geändert hat und wann Automationen angepasst werden müssen. | Gering. | Erledigt mit `watchdog-v1.0`. |
 
+5. **TRV TS0601 `_TZE204_pcdmj88b` geht ständig aus und heizt trotzdem voll** (gemeldet am 04.12.2026, nach Batteriewechsel). z2m-Modell `TS0601_thermostat_4` (EARU TV02). In z2m ist `system_mode` **weder setz- noch lesbar**. Better Thermostat kann das TRV also nicht per Modus aus- und einschalten. Vermutung: BT übernimmt den vom TRV gemeldeten Zustand und geht auf „aus“, das TRV behält aber den zuletzt gesetzten, hohen Sollwert. Empfohlen: im TRV das Preset `manual` setzen, Adaptionslauf nach dem Batteriewechsel abwarten (Anzeige „Ad“) und in BT die Optionen für TRVs ohne Aus-Modus prüfen. **Ergebnis offen.** Folge für den Watchdog: Bei solchen TRVs greift die Abschaltung nur, wenn BT den Sollwert auf das Minimum setzt.
+
 ## 6. Technische Erkenntnisse
 
 - `last_reported` (ab HA 2024.3) ändert sich auch, wenn ein unveränderter Wert erneut gemeldet wird. Ein `state_changed`-Trigger feuert dabei aber nicht. Die Wiederkehr wird deshalb über Template-Trigger und die regelmäßige Prüfung erkannt.
